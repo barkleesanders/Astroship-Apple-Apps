@@ -31,24 +31,27 @@
 
 import Foundation
 
-/// Which side of the match a grid, a ship, or a turn belongs to.
+/** Which side of the match a grid, a ship, or a turn belongs to.
+*/
 nonisolated enum Side: String, Codable, Equatable {
     case me
     case opponent
 }
 
-/// Where a match is in its lifecycle.
+/** Where a match is in its lifecycle.
+*/
 nonisolated enum GamePhase: Codable, Equatable {
-    /// Ships are being placed. No shots yet.
+    // Ships are being placed. No shots yet.
     case placement
-    /// Ships are placed, shots are being fired.
+    // Ships are placed, shots are being fired.
     case battle
-    /// All of one side's ships are sunk.
+    // All of one side's ships are sunk.
     case over(winner: Side)
 }
 
-/// One ship on the board: its asset plus the exact cells
-/// it occupies and which of those have been hit.
+/** One ship on the board: its asset plus the exact cells
+    it occupies and which of those have been hit.
+*/
 nonisolated struct PlacedShip: Codable, Equatable {
     var asset: ShipAsset
     var cells: [GridPoint]
@@ -60,29 +63,31 @@ nonisolated struct PlacedShip: Codable, Equatable {
         self.hits = []
     }
 
-    /// True when every cell of the ship has been hit.
+    // True when every cell of the ship has been hit.
     var isSunk: Bool {
         !cells.isEmpty && Set(cells).isSubset(of: hits)
     }
 }
 
-/// What a fired shot did.
+/** What a fired shot did.
+*/
 nonisolated enum ShotResult: Equatable {
-    /// The shot found no ship.
+    // The shot found no ship.
     case miss
-    /// The shot hit a ship, which is still afloat.
+    // The shot hit a ship, which is still afloat.
     case hit
-    /// The shot hit a ship, and that was its last cell.
+    // The shot hit a ship, and that was its last cell.
     case sunk(PlacedShip)
 }
 
+/** GameStateError is every way a placement or a shot can be refused. A refused move changes nothing. */
 nonisolated enum GameStateError: Error, LocalizedError, Equatable {
     case outOfBounds(GridPoint)
     case overlappingShip(GridPoint)
     case wrongLength(expected: Int, actual: Int)
-    /// A ship's length is outside SHIP_CONSTANTS.MIN_SHIP_LENGTH...MAX_SHIP_LENGTH (2 to 5).
+    // A ship's length is outside SHIP_CONSTANTS.MIN_SHIP_LENGTH...MAX_SHIP_LENGTH (2 to 5).
     case invalidShipLength(Int)
-    /// A ship's cells do not touch face to face, so they cannot form one ship.
+    // A ship's cells do not touch face to face, so they cannot form one ship.
     case disconnectedShip
     case tooManyShips
     case alreadyFired(GridPoint)
@@ -119,18 +124,23 @@ nonisolated enum GameStateError: Error, LocalizedError, Equatable {
     }
 }
 
+/** GameState is the pure rules of one match: two grids, two fleets, the phase and whose turn it is. */
 nonisolated struct GameState: Codable, Equatable {
-    /// My grid, indexed [z][y][x]. Starts all `.fog`.
+    // My grid, indexed [z][y][x]. Starts all `.fog`.
     var myGrid: [[[CellState]]]
-    /// The opponent's grid, indexed [z][y][x]. Starts all `.fog`.
+    // The opponent's grid, indexed [z][y][x]. Starts all `.fog`.
     var opponentGrid: [[[CellState]]]
     var myShips: [PlacedShip]
     var opponentShips: [PlacedShip]
     var phase: GamePhase
-    /// Whose shot it is. `.me` starts the battle.
+    // Whose shot it is. `.me` starts the battle.
     var currentTurn: Side
+    // How many layers the match uses: `GRID_CONSTANTS.DEPTH`, or `GRID_CONSTANTS.ONLY_2D_DEPTH` (1) for a
+    // 2D-only match (SOFT-023). Ships and shots outside the playable layers are rejected.
+    var playableDepth: Int
 
-    init() {
+    init(playableDepth: Int = GRID_CONSTANTS.DEPTH) {
+        self.playableDepth = min(max(playableDepth, GRID_CONSTANTS.ONLY_2D_DEPTH), GRID_CONSTANTS.DEPTH)
         myGrid = CellState.freshGrid()
         opponentGrid = CellState.freshGrid()
         myShips = []
@@ -165,9 +175,9 @@ nonisolated struct GameState: Codable, Equatable {
             throw GameStateError.notInPlacement
         }
         if forOpponent {
-            try Self.placeShipOnGrid(asset, at: cells, grid: &opponentGrid, ships: &opponentShips)
+            try Self.placeShipOnGrid(asset, at: cells, grid: &opponentGrid, ships: &opponentShips, depth: playableDepth)
         } else {
-            try Self.placeShipOnGrid(asset, at: cells, grid: &myGrid, ships: &myShips)
+            try Self.placeShipOnGrid(asset, at: cells, grid: &myGrid, ships: &myShips, depth: playableDepth)
         }
     }
 
@@ -179,7 +189,8 @@ nonisolated struct GameState: Codable, Equatable {
         _ asset: ShipAsset,
         at cells: [GridPoint],
         grid: inout [[[CellState]]],
-        ships: inout [PlacedShip]
+        ships: inout [PlacedShip],
+        depth: Int
     ) throws {
         // Never trust the caller (a peer, the AI, or a view): a ship of length 0 has no cells to hit, so it
         // can never sink and the match could never end; a ship longer than 5 breaks the fleet rules (SOFT-013).
@@ -193,7 +204,7 @@ nonisolated struct GameState: Codable, Equatable {
             throw GameStateError.tooManyShips
         }
         for point in cells {
-            guard point.isInBounds else {
+            guard point.isPlayable(depth: depth) else {
                 throw GameStateError.outOfBounds(point)
             }
         }
@@ -220,8 +231,8 @@ nonisolated struct GameState: Codable, Equatable {
         ships.append(PlacedShip(asset: placedAsset, cells: cells))
     }
 
-    /// True when every cell can be reached from the first one by steps to a face-touching neighbour
-    /// (left, right, up, down, into or out of the screen). Every footprint, I / X / T / Y, is connected.
+    // True when every cell can be reached from the first one by steps to a face-touching neighbour
+    // (left, right, up, down, into or out of the screen). Every footprint, I / X / T / Y, is connected.
     private static func isConnected(_ cells: [GridPoint]) -> Bool {
         guard let first = cells.first else { return false }
         let all = Set(cells)
@@ -278,12 +289,12 @@ nonisolated struct GameState: Codable, Equatable {
         }
         let result: ShotResult
         if atOpponent {
-            result = try Self.fireOnGrid(at: point, grid: &opponentGrid, ships: &opponentShips)
+            result = try Self.fireOnGrid(at: point, grid: &opponentGrid, ships: &opponentShips, depth: playableDepth)
             if opponentShips.allSatisfy(\.isSunk) {
                 phase = .over(winner: .me)
             }
         } else {
-            result = try Self.fireOnGrid(at: point, grid: &myGrid, ships: &myShips)
+            result = try Self.fireOnGrid(at: point, grid: &myGrid, ships: &myShips, depth: playableDepth)
             if myShips.allSatisfy(\.isSunk) {
                 phase = .over(winner: .opponent)
             }
@@ -298,9 +309,10 @@ nonisolated struct GameState: Codable, Equatable {
     private static func fireOnGrid(
         at point: GridPoint,
         grid: inout [[[CellState]]],
-        ships: inout [PlacedShip]
+        ships: inout [PlacedShip],
+        depth: Int
     ) throws -> ShotResult {
-        guard point.isInBounds else {
+        guard point.isPlayable(depth: depth) else {
             throw GameStateError.outOfBounds(point)
         }
         switch grid[point.z][point.y][point.x] {

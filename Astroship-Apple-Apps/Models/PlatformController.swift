@@ -14,11 +14,14 @@ import UIKit
 
 typealias PlatformViewController = UIViewController
 
-/// Shows a view controller that GameKit created, unchanged.
+/** Shows a view controller that GameKit created, unchanged.
+*/
 struct PlatformControllerHost<Controller: PlatformViewController>: UIViewControllerRepresentable {
     let controller: Controller
 
+    /// Returns the controller GameKit created, unchanged.
     func makeUIViewController(context: Context) -> Controller { controller }
+    /// Nothing to update: the controller is not ours.
     func updateUIViewController(_ uiViewController: Controller, context: Context) {}
 }
 #elseif canImport(AppKit)
@@ -26,11 +29,14 @@ import AppKit
 
 typealias PlatformViewController = NSViewController
 
-/// Shows a view controller that GameKit created, unchanged.
+/** Shows a view controller that GameKit created, unchanged.
+*/
 struct PlatformControllerHost<Controller: PlatformViewController>: NSViewControllerRepresentable {
     let controller: Controller
 
+    /// Returns the controller GameKit created, unchanged.
     func makeNSViewController(context: Context) -> Controller { controller }
+    /// Nothing to update: the controller is not ours.
     func updateNSViewController(_ nsViewController: Controller, context: Context) {}
 }
 #endif

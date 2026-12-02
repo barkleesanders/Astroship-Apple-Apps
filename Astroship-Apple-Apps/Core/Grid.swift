@@ -27,17 +27,24 @@ nonisolated struct GridPoint: Hashable, Codable, Equatable, CustomStringConverti
         self.z = z
     }
 
-    /// True when the point is on the board in all three axes.
+    // True when the point is on the board in all three axes.
     var isInBounds: Bool {
         (0..<GRID_CONSTANTS.WIDTH).contains(x)
             && (0..<GRID_CONSTANTS.HEIGHT).contains(y)
             && (0..<GRID_CONSTANTS.DEPTH).contains(z)
     }
 
+    /// True when the point is on the board and on a layer the match actually uses
+    /// (`depth` is 1 for the 2D-only mode, SOFT-023, and `GRID_CONSTANTS.DEPTH` otherwise).
+    func isPlayable(depth: Int) -> Bool {
+        isInBounds && z < depth
+    }
+
     var description: String { "(\(x), \(y), \(z))" }
 }
 
-/// Enum namespace for every grid, MoveCodec bound check, and UI layout
+/** Enum namespace for every grid, MoveCodec bound check, and UI layout
+*/
 nonisolated enum GRID_CONSTANTS{
     static let WIDTH = 14               // The Duo screen is 1.4 to 1 when folded and unfoled
     static let HEIGHT = 10
@@ -45,7 +52,8 @@ nonisolated enum GRID_CONSTANTS{
     static let MAX_NUMBER_OF_SHIPS = 7  // Five ships in 3D was not enough in play testing
     static let NOT_A_NUMBER = -1        // TODO - Do we need this?
     static let MIN_VALUE = 0            // The board is zero-indexed in back-end and front-end
-    static let ONLY_2D = 0              // TODO - Do we want to allow 2D only game modes for standard iPhones
+    static let ONLY_2D = 0              // The one layer (depth 0) a 2D-only game uses (SOFT-023)
+    static let ONLY_2D_DEPTH = 1        // Layers a 2D-only game plays on: depth fixed at 0, so one layer
 }
 
 
@@ -64,12 +72,11 @@ struct GridAsset: Codable, Equatable {
     var yAxisLength = GRID_CONSTANTS.HEIGHT
     var zAxisLength = GRID_CONSTANTS.DEPTH
 
-    /** Each grid state is a 3D array of CellState (Core/CellState.swift):
-        - fog, ship, hit, miss, radar, empty — distinguished by shape + label, never by colour alone (INTE-001).
-        - gridState[z][y][x] — z layer outermost, then row y, then column x
-        - A shot (x, y, z) reads gridState[z][y][x].
-        - GameState (Core/GameState.swift) owns the rules that change these cells.
-    */
+    // Each grid state is a 3D array of CellState (Core/CellState.swift):
+    // - fog, ship, hit, miss, radar, empty — distinguished by shape + label, never by colour alone (INTE-001).
+    // - gridState[z][y][x] — z layer outermost, then row y, then column x
+    // - A shot (x, y, z) reads gridState[z][y][x].
+    // - GameState (Core/GameState.swift) owns the rules that change these cells.
     var myGridState = CellState.freshGrid()
     
     // See Ship.swift for custom data type

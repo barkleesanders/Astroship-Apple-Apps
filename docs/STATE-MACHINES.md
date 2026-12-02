@@ -29,3 +29,30 @@ any state --shuffleFleets--> placement (generation++, in-flight AI cancelled)
 ## 5. MoveCodec (Core/MoveCodec.swift) - stateless; decode validates version and bounds. Fully tested.
 
 Gap: there is no state machine joining (3)/(4)/(5) to (1) - the online game loop does not exist (PRD ambiguity #5).
+
+## Round 2 additions
+
+### OnlineMatch (`ViewModels/OnlineMatch.swift`, D-02)
+
+```
+placing --commit(fleet) [legal, 7 ships]--> awaitingOpponentCommitment --peer commit received--> battle
+battle --my fire (my turn, no shot in flight)--> [shot in flight] --shotResult(valid)--> battle (turn passes)
+battle --I sink their 7th ship (defeated, 7 sunk adds up)--> revealing
+battle --their last-ship shot sinks mine--> revealing (I send reveal)
+revealing --both reveals verified--> finished(verified)
+any non-finished --illegal message / failed verification--> finished(cheatingDetected)
+battle|awaiting --surrender--> finished(surrendered)
+any non-finished --peerDisconnected--> finished(disconnected)
+```
+Illegal means: shot out of turn or when not in battle, a second commitment, a result for a shot that was never fired,
+`defeated` that disagrees with the count of sunk ships, a reveal outside `revealing`, a reveal that fails hash / legality / replay.
+Every transition is covered by OnlineMatchTests; the verification is mutation-checked (disabling `verify` fails three tests).
+
+### SoloMatch persistence (ELEC-010, D-17)
+
+`placement -> (save) -> battle -> (save after every shot and AI reply) -> over -> (save cleared, MatchRecord written)`.
+On launch a saved match reopens; if it was the computer's turn, `resume()` lets the computer fire. A corrupt or newer-version save is deleted.
+
+### PlacementModel (SOFT-013)
+
+`ship k of 7 (shape, orientation) --place(anchor) [legal]--> ship k+1`; `undo` rebuilds from the remaining plans; `complete` at 7.

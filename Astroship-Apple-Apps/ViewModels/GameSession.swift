@@ -20,37 +20,41 @@
 //  4. keeps a small log so two devices can prove the link
 //     works before any real game rules exist.
 //
-//  It is deliberately NOT the game itself: there is no
-//  turn ownership, placement, or win detection here yet.
-//  Those belong in GameState (Phase 1), which will consume
-//  the validated AstroshipMessage values this file produces.
+//  It is deliberately NOT the game itself. The rules live in GameState
+//  and the online turn / commitment protocol lives in OnlineMatch; this
+//  file only starts an OnlineMatch for the connected opponent and hands
+//  it every validated AstroshipMessage (SOFT-003, INTE-012).
 
 import Combine
 import Foundation
 import GameKit
 import SwiftUI
 
-/// One received move, for the lobby debug log.
+/** One received move, for the lobby debug log.
+*/
 struct ReceivedMessage: Identifiable {
     let id = UUID()
     let playerName: String
     let message: AstroshipMessage
 }
 
+/** GameSession is the one owner of the Game Center to game wiring: it decodes every incoming move and hands it to the online match. */
 @MainActor
 final class GameSession: ObservableObject {
     static let shared = GameSession()
 
-    /// Ceiling on the debug log. A peer can send a message as fast as the network allows, so the log must not grow
-    /// without bound: 200 entries is far more than a match needs (a match is at most 560 shots).
+    // Ceiling on the debug log. A peer can send a message as fast as the network allows, so the log must not grow
+    // without bound: 200 entries is far more than a match needs (a match is at most 560 shots).
     static let maxLoggedMessages = 200
 
-    /// Valid moves received from the opponent, newest last. Holds at most `maxLoggedMessages`.
+    // Valid moves received from the opponent, newest last. Holds at most `maxLoggedMessages`.
     @Published private(set) var receivedMessages: [ReceivedMessage] = []
-    /// The last move this device sent, if any.
+    // The last move this device sent, if any.
     @Published private(set) var lastSent: AstroshipMessage?
-    /// The last send/decode failure, if any. Shown in the lobby.
+    // The last send/decode failure, if any. Shown in the lobby.
     @Published private(set) var lastError: String?
+    // The online match in progress, if any (SOFT-003). Set by `startOnlineMatch()`.
+    @Published private(set) var online: OnlineMatch?
 
     private init() {
         // MatchMaking calls this on the main thread, but the
@@ -74,8 +78,27 @@ final class GameSession: ObservableObject {
         send(.ping)
     }
 
+    /// Tells the opponent this player concedes the match.
     func sendSurrender() {
         send(.surrender)
+    }
+
+    /// Starts an online match against the connected Game Center opponent. Does nothing without one.
+    func startOnlineMatch() {
+        guard let opponent = MatchMaking.shared.match?.players.first, MatchMaking.shared.isReady else {
+            lastError = "Find an opponent first."
+            return
+        }
+        lastError = nil
+        online = OnlineMatch(localPlayerID: GKLocalPlayer.local.gamePlayerID,
+                             opponentPlayerID: opponent.gamePlayerID) { message in
+            try MatchMaking.shared.send(try MoveCodec.encode(message))
+        }
+    }
+
+    /// Forgets the finished or abandoned online match.
+    func endOnlineMatch() {
+        online = nil
     }
 
     private func send(_ message: AstroshipMessage) {
@@ -103,6 +126,7 @@ final class GameSession: ObservableObject {
             // Invalid moves are logged as errors and never applied.
             let message = try MoveCodec.decode(data)
             log(message, from: player.displayName)
+            online?.receive(message)
         } catch {
             lastError = error.localizedDescription
         }
