@@ -77,6 +77,7 @@ final class MatchMaking: NSObject, ObservableObject {
         isReady = false
         previousMatch?.delegate = nil
         previousMatch?.disconnect()
+        GameSession.shared.online?.peerDisconnected()
         statusMessage = "You left the battle."
     }
 

@@ -49,9 +49,15 @@ nonisolated enum CellState: String, Codable, Equatable, CaseIterable, CustomStri
     /// so the screen never shows hidden information (SOFT-012 applies the same rule to the AI).
     var asSeenOnEnemyGrid: CellState { self == .ship ? .fog : self }
 
-    /// The full VoiceOver label for this cell at a point
+    /// The full VoiceOver label for this cell at a point. Rows, columns and layers are announced from 1, the way
+    /// a person counts (DECISIONS D-04); the board itself stays zero-based.
     func label(at point: GridPoint) -> String {
-        "Row \(point.y), Column \(point.x), Layer \(point.z), \(accessibilityLabel)"
+        "\(CellState.spoken(point)), \(accessibilityLabel)"
+    }
+
+    /// "Row 3, Column 4, Layer 1" for the zero-based point (2, 3, 0).
+    static func spoken(_ point: GridPoint) -> String {
+        "Row \(point.y + 1), Column \(point.x + 1), Layer \(point.z + 1)"
     }
 
     

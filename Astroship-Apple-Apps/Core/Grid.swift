@@ -34,6 +34,12 @@ nonisolated struct GridPoint: Hashable, Codable, Equatable, CustomStringConverti
             && (0..<GRID_CONSTANTS.DEPTH).contains(z)
     }
 
+    /// True when the point is on the board and on a layer the match actually uses
+    /// (`depth` is 1 for the 2D-only mode, SOFT-023, and `GRID_CONSTANTS.DEPTH` otherwise).
+    func isPlayable(depth: Int) -> Bool {
+        isInBounds && z < depth
+    }
+
     var description: String { "(\(x), \(y), \(z))" }
 }
 
@@ -45,7 +51,8 @@ nonisolated enum GRID_CONSTANTS{
     static let MAX_NUMBER_OF_SHIPS = 7  // Five ships in 3D was not enough in play testing
     static let NOT_A_NUMBER = -1        // TODO - Do we need this?
     static let MIN_VALUE = 0            // The board is zero-indexed in back-end and front-end
-    static let ONLY_2D = 0              // TODO - Do we want to allow 2D only game modes for standard iPhones
+    static let ONLY_2D = 0              // The one layer (depth 0) a 2D-only game uses (SOFT-023)
+    static let ONLY_2D_DEPTH = 1        // Layers a 2D-only game plays on: depth fixed at 0, so one layer
 }
 
 

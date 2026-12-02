@@ -20,10 +20,10 @@
 //  4. keeps a small log so two devices can prove the link
 //     works before any real game rules exist.
 //
-//  It is deliberately NOT the game itself: there is no
-//  turn ownership, placement, or win detection here yet.
-//  Those belong in GameState (Phase 1), which will consume
-//  the validated AstroshipMessage values this file produces.
+//  It is deliberately NOT the game itself. The rules live in GameState
+//  and the online turn / commitment protocol lives in OnlineMatch; this
+//  file only starts an OnlineMatch for the connected opponent and hands
+//  it every validated AstroshipMessage (SOFT-003, INTE-012).
 
 import Combine
 import Foundation
@@ -51,6 +51,8 @@ final class GameSession: ObservableObject {
     @Published private(set) var lastSent: AstroshipMessage?
     /// The last send/decode failure, if any. Shown in the lobby.
     @Published private(set) var lastError: String?
+    /// The online match in progress, if any (SOFT-003). Set by `startOnlineMatch()`.
+    @Published private(set) var online: OnlineMatch?
 
     private init() {
         // MatchMaking calls this on the main thread, but the
@@ -78,6 +80,24 @@ final class GameSession: ObservableObject {
         send(.surrender)
     }
 
+    /// Starts an online match against the connected Game Center opponent. Does nothing without one.
+    func startOnlineMatch() {
+        guard let opponent = MatchMaking.shared.match?.players.first, MatchMaking.shared.isReady else {
+            lastError = "Find an opponent first."
+            return
+        }
+        lastError = nil
+        online = OnlineMatch(localPlayerID: GKLocalPlayer.local.gamePlayerID,
+                             opponentPlayerID: opponent.gamePlayerID) { message in
+            try MatchMaking.shared.send(try MoveCodec.encode(message))
+        }
+    }
+
+    /// Forgets the finished or abandoned online match.
+    func endOnlineMatch() {
+        online = nil
+    }
+
     private func send(_ message: AstroshipMessage) {
         lastError = nil
         do {
@@ -103,6 +123,7 @@ final class GameSession: ObservableObject {
             // Invalid moves are logged as errors and never applied.
             let message = try MoveCodec.decode(data)
             log(message, from: player.displayName)
+            online?.receive(message)
         } catch {
             lastError = error.localizedDescription
         }

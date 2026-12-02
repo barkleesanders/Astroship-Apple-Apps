@@ -24,8 +24,10 @@ import Foundation               // TODO
 
 /// SeededGenerator struct creates reproducible random numbers , the same seed alwaysgives the same sequence of numbers (SOFT-010).
 /// - Swift's built-in random cannot be given a "seed", and without a seed, a test could never replay the samegame twice.
-nonisolated struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
+nonisolated struct SeededGenerator: RandomNumberGenerator, Codable, Equatable {
+    /// The whole generator state. It is a single number, so a match in progress can be saved and resumed
+    /// shot for shot (ELEC-010).
+    private(set) var state: UInt64
 
     init(seed: UInt64) {
         state = seed
@@ -54,29 +56,50 @@ nonisolated protocol GameAI: Sendable {
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint
+
+    /// The same choice as `nextShot`, for opponents that need to wait for an answer (the on-device model).
+    /// Every other AI uses the default, which calls `nextShot`.
+    func chooseShot(on game: GameState,
+                    firingAt side: Side,
+                    using random: inout SeededGenerator) async -> GridPoint
+}
+
+nonisolated extension GameAI {
+    /// Default: the synchronous choice.
+    func chooseShot(on game: GameState,
+                    firingAt side: Side,
+                    using random: inout SeededGenerator) async -> GridPoint {
+        nextShot(on: game, firingAt: side, using: &random)
+    }
+
+    /// Adapter with the signature SOFT-006 names, `nextShot(on:rng:)`: the AI plays the computer, so it fires
+    /// at the human's grid (`.me`). `nextShot(on:firingAt:using:)` is the general form (DECISIONS D-08).
+    func nextShot(on game: GameState, rng: inout SeededGenerator) -> GridPoint {
+        nextShot(on: game, firingAt: .me, using: &rng)
+    }
 }
 
 
 /// Helper function to determine what firing direction:
 /// - firing at .opponent -> the opponent's grid
 /// - firing at .me             -> my grid
-private nonisolated func grid(of game: GameState, _ side: Side) -> [[[CellState]]] {
+nonisolated func grid(of game: GameState, _ side: Side) -> [[[CellState]]] {
     side == .me ? game.myGrid : game.opponentGrid
 }
 
 
 /// Helper function to determine the ships sitting on that grid:
 /// - Used ONLY to see which ships are already sunk, never to find ships that are still hidden.
-private nonisolated func ships(of game: GameState, _ side: Side) -> [PlacedShip] {
+nonisolated func ships(of game: GameState, _ side: Side) -> [PlacedShip] {
     side == .me ? game.myShips : game.opponentShips
 }
 
 /// Helper function to deterimne every cell the computer-opponent is still allowed to fire at:
 /// - "Unknown" means a cell it has not resolved yet.
 /// - Fog (blank water) and an un-hit ship both look the same to the AI, so a hidden ship gives it no secret.
-private nonisolated func unknownCells(on grid: [[[CellState]]]) -> [GridPoint] {
+nonisolated func unknownCells(on grid: [[[CellState]]], depth: Int = GRID_CONSTANTS.DEPTH) -> [GridPoint] {
     var result: [GridPoint] = []
-    for z in 0 ..< GRID_CONSTANTS.DEPTH {
+    for z in 0 ..< min(depth, GRID_CONSTANTS.DEPTH) {
         for y in 0 ..< GRID_CONSTANTS.HEIGHT {
             for x in 0 ..< GRID_CONSTANTS.WIDTH {
                 let cell = grid[z][y][x]
@@ -92,12 +115,12 @@ private nonisolated func unknownCells(on grid: [[[CellState]]]) -> [GridPoint] {
 
 /// Returned by an AI that has no legal cell left (the game is over). It is off the board on purpose, so
 /// `GameState.fire` throws `.outOfBounds` for it and changes nothing.
-private nonisolated let noShotLeft = GridPoint(x: -1, y: -1, z: -1)
+nonisolated let noShotLeft = GridPoint(x: -1, y: -1, z: -1)
 
 
 /// Helper function to deterimne if a point on the board is still unknown  / valid point to fire at
-private nonisolated func isUnknown(_ point: GridPoint, on grid: [[[CellState]]]) -> Bool {
-    guard point.isInBounds else { return false }
+nonisolated func isUnknown(_ point: GridPoint, on grid: [[[CellState]]], depth: Int = GRID_CONSTANTS.DEPTH) -> Bool {
+    guard point.isPlayable(depth: depth) else { return false }
     let cell = grid[point.z][point.y][point.x]
     return cell == .fog || cell == .ship
 }
@@ -105,7 +128,7 @@ private nonisolated func isUnknown(_ point: GridPoint, on grid: [[[CellState]]])
 /// The six cells touching a 3D cell:
 /// - Directions of left, right, up, down, and the layers into and out screen
 /// - Some may be off the board; callers filter those out.
-private nonisolated func neighbours(of point: GridPoint) -> [GridPoint] {
+nonisolated func neighbours(of point: GridPoint) -> [GridPoint] {
     [
         GridPoint(x: point.x - 1, y: point.y,     z: point.z),
         GridPoint(x: point.x + 1, y: point.y,     z: point.z),
@@ -129,7 +152,7 @@ nonisolated struct DumbScanAI: GameAI {
                   using random: inout SeededGenerator) -> GridPoint {
 
         // 1. Get every square we are still allowed to fire at.
-        let choices = unknownCells(on: grid(of: game, side))
+        let choices = unknownCells(on: grid(of: game, side), depth: game.playableDepth)
 
         // 2. Pick one at random, and fire there. There is always at least one square left until the game ends.
         //    If there is none (the game is already over) return an off-board point, which GameState.fire rejects
@@ -138,68 +161,80 @@ nonisolated struct DumbScanAI: GameAI {
     }
 }
 
+/** The cells next to a hit on a ship that is not sunk yet, which are still unknown.
+    - Shared by every AI that has a TARGET mode, so finishing a wounded ship works the same way everywhere.
+    - Empty when no ship is wounded.
+*/
+nonisolated func woundedCandidates(on board: [[[CellState]]],
+                                   ships: [PlacedShip],
+                                   depth: Int) -> [GridPoint] {
+    // Squares belonging to ships that are already sunk. We stop chasing those, so the AI goes back to hunting.
+    let sunkCells = Set(ships.filter { $0.isSunk }.flatMap { $0.cells })
+    var candidates: [GridPoint] = []
+    for z in 0 ..< min(depth, GRID_CONSTANTS.DEPTH) {
+        for y in 0 ..< GRID_CONSTANTS.HEIGHT {
+            for x in 0 ..< GRID_CONSTANTS.WIDTH {
+                let point = GridPoint(x: x, y: y, z: z)
+                guard board[z][y][x] == .hit, !sunkCells.contains(point) else { continue }
+                for next in neighbours(of: point) where isUnknown(next, on: board, depth: depth) {
+                    candidates.append(next)
+                }
+            }
+        }
+    }
+    return candidates
+}
+
 /** CrissCrossAI  smarter algorithm (SOFT-007) with two modes:
     - TARGET, If a ship has been hit but not sunk yet, fire right next to that hit to finish it off.
     - HUNT, Otherwise, search smartly. Every ship is at least two squares long, so it
       must sit on at least one "checkerboard" square (one where x + y + z is an even number).
       Firing only on those still finds every ship, using about half the shots.
+    - Skill level (SOFT-009, DECISIONS D-03): level 10 never errs. Every level below adds 4% to the chance
+      that a shot ignores both modes and goes to a random unknown cell, so level 1 errs on 36% of shots.
+      The dice are only rolled when the chance is above zero, so level 10 plays exactly as before.
 */
 nonisolated struct CrissCrossAI: GameAI {
     let name = "CrissCross"
+    /// 1 to 10 (0 is clamped to 1 here; level 0 is DumbScan).
+    let skillLevel: Int
+
+    init(skillLevel: Int = SoloSettings.skillRange.upperBound) {
+        self.skillLevel = min(max(skillLevel, SoloSettings.playerSkillRange.lowerBound), SoloSettings.skillRange.upperBound)
+    }
+
+    /// The chance, 0 to 0.36, that a shot is a mistake instead of a considered move.
+    var errorRate: Double {
+        Double(SoloSettings.skillRange.upperBound - skillLevel) * 0.04
+    }
 
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {
         let board = grid(of: game, side)
+        let depth = game.playableDepth
+
+        // A mistake: any unknown cell, chosen without thinking.
+        if errorRate > 0, Double.random(in: 0 ..< 1, using: &random) < errorRate,
+           let blind = unknownCells(on: board, depth: depth).randomElement(using: &random) {
+            return blind
+        }
 
         // Mood 1: finish a wounded ship, if there is one.
-        if let shot = targetNearAHit(on: board,
-                                     ships: ships(of: game, side),
-                                     using: &random) {
+        let wounded = woundedCandidates(on: board, ships: ships(of: game, side), depth: depth)
+        if let shot = wounded.randomElement(using: &random) {
             return shot
         }
 
         // Mood 2: otherwise, hunt on the checkerboard.
-        return hunt(on: board, using: &random)
-    }
-
-    /// Looks for a hit on a ship that is NOT sunk yet, then returns an unknown square next to it.
-    /// Returns nil when there is no wounded ship to chase.
-    private func targetNearAHit(on board: [[[CellState]]],
-                                ships: [PlacedShip],
-                                using random: inout SeededGenerator) -> GridPoint? {
-
-        // Squares belonging to ships that are already sunk.
-        // We stop chasing those, so the AI goes back to hunting after it finishes a ship.
-        //   .filter  = keep only the ships that are sunk
-        //   .flatMap = join all their squares into one list
-        let sunkCells = Set(ships.filter { $0.isSunk }.flatMap { $0.cells })
-
-        // Walk the board. For every hit that is NOT part of a sunk ship, collect its still-unknown neighbours.
-        var candidates: [GridPoint] = []
-        for z in 0 ..< GRID_CONSTANTS.DEPTH {
-            for y in 0 ..< GRID_CONSTANTS.HEIGHT {
-                for x in 0 ..< GRID_CONSTANTS.WIDTH {
-                    let point = GridPoint(x: x, y: y, z: z)
-                    let isActiveHit = board[z][y][x] == .hit
-                                      && !sunkCells.contains(point)
-                    if isActiveHit {
-                        for next in neighbours(of: point) where isUnknown(next, on: board) {
-                            candidates.append(next)
-                        }
-                    }
-                }
-            }
-        }
-
-        // No candidates = no wounded ship. randomElement returns nil for an empty list, which is our signal.
-        return candidates.randomElement(using: &random)
+        return hunt(on: board, depth: depth, using: &random)
     }
 
     /// Fires on a checkerboard square (x + y + z is even), if somehow none is left, falls back to any open square.
     private func hunt(on board: [[[CellState]]],
+                      depth: Int,
                       using random: inout SeededGenerator) -> GridPoint {
-        let unknown = unknownCells(on: board)
+        let unknown = unknownCells(on: board, depth: depth)
         let checkerboard = unknown.filter { ($0.x + $0.y + $0.z) % 2 == 0 }
         let pool = checkerboard.isEmpty ? unknown : checkerboard
         return pool.randomElement(using: &random) ?? noShotLeft
@@ -207,20 +242,23 @@ nonisolated struct CrissCrossAI: GameAI {
 }
 
 
-/// Placing the computer's fleet, before the battle, the AI puts its ships down.
-/// - TODO: For now every ship is a straight line. The bent shapes (I / X / T / Y) are not defined in code yet, so this is a clearly-marked placeholder.
-/// - Seven ships, lengths 2 to 5.
+/** Placing the computer's fleet, before the battle, the AI puts its ships down.
+    - `placeFleet` uses every footprint the PRD names (SOFT-013): each ship takes a random allowed shape
+      (I, T, X or Y) in a random orientation. `placeStraightFleet` keeps the old straight-line fleet.
+    - Seven ships, lengths 2 to 5 (`FleetSpec.lengths`).
+    - A 2D-only match (SOFT-023) places everything flat in layer 0.
+*/
 nonisolated enum AIFleet {
 
-    // TODO: Seven straight ships. These lengths are a placeholder until the real fleet is decided.
-    static let straightLengths = [2, 2, 3, 3, 4, 4, 5]
+    /// Seven straight ships, lengths 2 to 5. The same lengths as `FleetSpec.lengths`.
+    static let straightLengths = FleetSpec.lengths
 
     /// Thrown if a ship somehow cannot be placed.
     enum PlacementError: Error {
         case couldNotPlace(length: Int)
     }
 
-    /// Places the whole fleet on one side of the board.
+    /// Places the whole fleet on one side of the board, every ship a straight line.
     static func placeStraightFleet(on game: inout GameState,
                                    forOpponent: Bool,
                                    using random: inout SeededGenerator) throws {
@@ -228,6 +266,20 @@ nonisolated enum AIFleet {
             try placeOneShip(length: length,
                              on: &game,
                              forOpponent: forOpponent,
+                             shapes: [.I],
+                             using: &random)
+        }
+    }
+
+    /// Places the whole fleet on one side of the board, each ship in a random footprint and orientation.
+    static func placeFleet(on game: inout GameState,
+                           forOpponent: Bool,
+                           using random: inout SeededGenerator) throws {
+        for length in FleetSpec.lengths {
+            try placeOneShip(length: length,
+                             on: &game,
+                             forOpponent: forOpponent,
+                             shapes: ShipShape.shapes(forLength: length),
                              using: &random)
         }
     }
@@ -236,40 +288,25 @@ nonisolated enum AIFleet {
     private static func placeOneShip(length: Int,
                                      on game: inout GameState,
                                      forOpponent: Bool,
+                                     shapes: [ShipShape],
                                      using random: inout SeededGenerator) throws {
-
-        // axis 0 = lie along x,  1 = along y,  2 = along z.
+        let depth = game.playableDepth
         for _ in 0 ..< 1000 {
-            let axis = Int.random(in: 0 ... 2, using: &random)
-
-            // The last start position where the ship still fits
-            // on the board along its chosen direction.
-            let maxX = axis == 0 ? GRID_CONSTANTS.WIDTH  - length : GRID_CONSTANTS.WIDTH  - 1
-            let maxY = axis == 1 ? GRID_CONSTANTS.HEIGHT - length : GRID_CONSTANTS.HEIGHT - 1
-            let maxZ = axis == 2 ? GRID_CONSTANTS.DEPTH  - length : GRID_CONSTANTS.DEPTH  - 1
-
-            // Too long for this direction? Try another.
-            if maxX < 0 || maxY < 0 || maxZ < 0 { continue }
-
-            // Pick a random starting square.
-            let startX = Int.random(in: 0 ... maxX, using: &random)
-            let startY = Int.random(in: 0 ... maxY, using: &random)
-            let startZ = Int.random(in: 0 ... maxZ, using: &random)
-
-            // Lay the ship out, one square per step, along the axis.
-            var cells: [GridPoint] = []
-            for step in 0 ..< length {
-                cells.append(GridPoint(x: startX + (axis == 0 ? step : 0),
-                                       y: startY + (axis == 1 ? step : 0),
-                                       z: startZ + (axis == 2 ? step : 0)))
-            }
+            guard let shape = shapes.randomElement(using: &random) else { break }
+            let orientations = ShipFootprint.orientations(of: shape, length: length, only2D: depth == 1)
+            guard !orientations.isEmpty else { continue }
+            let index = Int.random(in: 0 ..< orientations.count, using: &random)
+            let anchor = GridPoint(x: Int.random(in: 0 ..< GRID_CONSTANTS.WIDTH, using: &random),
+                                   y: Int.random(in: 0 ..< GRID_CONSTANTS.HEIGHT, using: &random),
+                                   z: Int.random(in: 0 ..< depth, using: &random))
+            guard let cells = ShipFootprint.cells(shape: shape, length: length, orientation: index,
+                                                  anchor: anchor, playableDepth: depth) else { continue }
 
             var ship = ShipAsset()
             ship.length = length
-            ship.shape = "I"   // a straight line
+            ship.shape = shape.rawValue
 
-            // GameState rejects an overlap by throwing.
-            // If it does, just try another random spot.
+            // GameState rejects an overlap by throwing. If it does, just try another random spot.
             do {
                 try game.placeShip(ship, at: cells, forOpponent: forOpponent)
                 return
@@ -278,8 +315,7 @@ nonisolated enum AIFleet {
             }
         }
 
-        // 1000 tries all failed. On a near-empty board this
-        // never happens, so reaching here means something is wrong.
+        // 1000 tries all failed. On a near-empty board this never happens, so reaching here means something is wrong.
         throw PlacementError.couldNotPlace(length: length)
     }
 }
