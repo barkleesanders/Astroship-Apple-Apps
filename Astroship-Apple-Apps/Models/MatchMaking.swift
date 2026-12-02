@@ -15,9 +15,8 @@ Add it alongside GameCenterSDK.swift, then place MatchMakingView() in your lobby
 */
 
 import Combine
-import GameKit
+@preconcurrency import GameKit
 import SwiftUI
-import UIKit
 
 @MainActor
 final class MatchMaking: NSObject, ObservableObject {
@@ -125,10 +124,12 @@ extension MatchMaking: GKMatchmakerViewControllerDelegate {
     nonisolated func matchmakerViewController(
         _ viewController: GKMatchmakerViewController, didFind match: GKMatch
     ) {
+        // GameKit does not mark GKMatch Sendable; it is only handed to the main actor, never used on two threads.
+        nonisolated(unsafe) let found = match
         DispatchQueue.main.async { [weak self] in
-            guard let self else { match.disconnect(); return }
-            self.match = match
-            match.delegate = self
+            guard let self else { found.disconnect(); return }
+            self.match = found
+            found.delegate = self
             self.errorMessage = nil
             self.refreshReadiness()
             self.presentation = nil
@@ -138,15 +139,18 @@ extension MatchMaking: GKMatchmakerViewControllerDelegate {
 
 extension MatchMaking: GKMatchDelegate {
     nonisolated func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
+        nonisolated(unsafe) let received = match
+        nonisolated(unsafe) let sender = player
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
-            self.onDataReceived?(data, player)
+            guard let self, self.match === received else { return }
+            self.onDataReceived?(data, sender)
         }
     }
 
     nonisolated func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
+        nonisolated(unsafe) let changed = match
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
+            guard let self, self.match === changed else { return }
             if state == .disconnected {
                 self.leaveMatch()
                 self.report("Your opponent disconnected. Find a new opponent to play again.")
@@ -157,8 +161,9 @@ extension MatchMaking: GKMatchDelegate {
     }
 
     nonisolated func match(_ match: GKMatch, didFailWithError error: Error?) {
+        nonisolated(unsafe) let failed = match
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
+            guard let self, self.match === failed else { return }
             self.leaveMatch()
             self.report(error?.localizedDescription ?? "The match connection failed.")
         }
@@ -171,10 +176,12 @@ fileprivate struct MatchMakingPresentation: Identifiable {
 }
 
 @MainActor
-fileprivate struct MatchMakingControllerView: UIViewControllerRepresentable {
+fileprivate struct MatchMakingControllerView: View {
     let controller: GKMatchmakerViewController
-    func makeUIViewController(context: Context) -> GKMatchmakerViewController { controller }
-    func updateUIViewController(_ uiViewController: GKMatchmakerViewController, context: Context) {}
+
+    var body: some View {
+        PlatformControllerHost(controller: controller)
+    }
 }
 
 /// A ready-to-use lobby. Keep mounted during the match, or build your own UI
@@ -205,7 +212,7 @@ struct MatchMakingView: View {
             MatchMakingControllerView(controller: presentation.controller)
                 .interactiveDismissDisabled()
         }
-        .onChange(of: gameCenter.isAuthenticated) { authenticated in
+        .onChange(of: gameCenter.isAuthenticated) { _, authenticated in
             if !authenticated {
                 matchmaking.presentation = nil
                 matchmaking.leaveMatch()

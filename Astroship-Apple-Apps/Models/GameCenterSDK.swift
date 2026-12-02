@@ -20,9 +20,8 @@
 // Never use playerName as a unique player identifier.
 
 import Combine
-import GameKit
+@preconcurrency import GameKit
 import SwiftUI
-import UIKit
 
 @MainActor
 final class GameCenterSDK: ObservableObject {
@@ -135,19 +134,17 @@ final class GameCenterSDK: ObservableObject {
 
 fileprivate struct SignInPresentation: Identifiable {
     let id = UUID()
-    let controller: UIViewController
+    let controller: PlatformViewController
 }
 
 /// Presents the exact authentication controller supplied by GameKit.
 @MainActor
-fileprivate struct GameCenterSignInView: UIViewControllerRepresentable {
-    let controller: UIViewController
+fileprivate struct GameCenterSignInView: View {
+    let controller: PlatformViewController
 
-    func makeUIViewController(context: Context) -> UIViewController {
-        controller
+    var body: some View {
+        PlatformControllerHost(controller: controller)
     }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 @MainActor
