@@ -11,6 +11,7 @@
 import CryptoKit
 import Foundation
 
+/** PlacementCommitment is the SHA-256 commitment of the online hidden-information protocol: make it, reveal it, and verify the reveal against every answer given. */
 nonisolated enum PlacementCommitment {
 
     /// A fresh secret: 16 random bytes as 32 lowercase hex characters. Without it a commitment to one of the
@@ -45,7 +46,7 @@ nonisolated enum PlacementCommitment {
         ships.map { ShipReveal(length: $0.asset.length, shape: $0.asset.shape, cells: $0.cells) }
     }
 
-    /// Why a revealed fleet was rejected.
+    // Why a revealed fleet was rejected.
     enum Violation: Error, Equatable, LocalizedError {
         case commitmentMismatch
         case illegalFleet(String)
@@ -66,7 +67,7 @@ nonisolated enum PlacementCommitment {
         }
     }
 
-    /// One shot as it was answered during the match.
+    // One shot as it was answered during the match.
     struct AnsweredShot: Equatable {
         var point: GridPoint
         var outcome: ShotOutcome
@@ -121,7 +122,7 @@ nonisolated enum PlacementCommitment {
         return nil
     }
 
-    /// True when `cells` is some rotation or reflection of the canonical shape, anywhere on the board.
+    // True when `cells` is some rotation or reflection of the canonical shape, anywhere on the board.
     private static func isFootprint(_ cells: [GridPoint], shape: ShipShape, length: Int) -> Bool {
         let minX = cells.map(\.x).min() ?? 0, minY = cells.map(\.y).min() ?? 0, minZ = cells.map(\.z).min() ?? 0
         let moved = cells

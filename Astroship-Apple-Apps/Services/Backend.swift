@@ -10,23 +10,27 @@
 
 import Foundation
 
-/// The switch. Flip it, and give a server URL, to enable the backend in a future release.
+/** The switch. Flip it, and give a server URL, to enable the backend in a future release.
+*/
 nonisolated enum FeatureFlags {
     static let backendEnabled = false
 }
 
-/// Where the backend is, if anywhere.
+/** Where the backend is, if anywhere.
+*/
 nonisolated struct BackendConfiguration: Equatable {
     var enabled = FeatureFlags.backendEnabled
     var baseURL: URL?
 }
 
-/// What the server's /health endpoint says.
+/** What the server's /health endpoint says.
+*/
 nonisolated struct BackendHealth: Codable, Equatable {
     var status: String
     var version: String
 }
 
+/** BackendError is what a backend call can fail with. */
 nonisolated enum BackendError: Error, LocalizedError, Equatable {
     case disabled
     case badStatus(Int)
@@ -39,33 +43,43 @@ nonisolated enum BackendError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Everything the app will ask of the backend. v2028.0 adds calls here; today only the health check exists.
+/** Everything the app will ask of the backend. v2028.0 adds calls here; today only the health check exists.
+*/
 nonisolated protocol BackendClient: Sendable {
+    /// Asks the backend whether it is healthy.
     func health() async throws -> BackendHealth
 }
 
-/// The client used while the backend is off. Every call fails with `.disabled` and sends nothing.
+/** The client used while the backend is off. Every call fails with `.disabled` and sends nothing.
+*/
 nonisolated struct DisabledBackendClient: BackendClient {
+    /// Always fails with `.disabled` and sends nothing.
     func health() async throws -> BackendHealth { throw BackendError.disabled }
 }
 
-/// Fetches data for the HTTP client; `URLSession` in the app, a stub in a test.
+/** Fetches data for the HTTP client; `URLSession` in the app, a stub in a test.
+*/
 nonisolated protocol BackendTransport: Sendable {
+    /// Fetches a URL and returns the body and the HTTP status.
     func data(from url: URL) async throws -> (Data, Int)
 }
 
+/** URLSessionTransport is the real network transport. It is only used when the backend is enabled. */
 nonisolated struct URLSessionTransport: BackendTransport {
+    /// Fetches the URL with URLSession.
     func data(from url: URL) async throws -> (Data, Int) {
         let (data, response) = try await URLSession.shared.data(from: url)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }
 
-/// Talks to a real server. Only ever built by `BackendClientFactory`, and only when the backend is enabled.
+/** Talks to a real server. Only ever built by `BackendClientFactory`, and only when the backend is enabled.
+*/
 nonisolated struct HTTPBackendClient: BackendClient {
     let baseURL: URL
     let transport: any BackendTransport
 
+    /// Calls GET /health on the server.
     func health() async throws -> BackendHealth {
         let (data, status) = try await transport.data(from: baseURL.appendingPathComponent("health"))
         guard status == 200 else { throw BackendError.badStatus(status) }
@@ -73,6 +87,7 @@ nonisolated struct HTTPBackendClient: BackendClient {
     }
 }
 
+/** BackendClientFactory chooses the disabled client unless the backend is switched on and has a URL. */
 nonisolated enum BackendClientFactory {
     /// A real client only when the backend is enabled AND a URL is given; otherwise the disabled client.
     static func make(_ configuration: BackendConfiguration,

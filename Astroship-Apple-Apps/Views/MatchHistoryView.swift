@@ -8,6 +8,7 @@
 
 import SwiftUI
 
+/** MatchHistoryView lists finished solo matches and lets the player comment on each. */
 struct MatchHistoryView: View {
     @State private var history = MatchHistory()
     @State private var problem: String?
@@ -53,7 +54,7 @@ struct MatchHistoryView: View {
         }
     }
 
-    /// Writes one comment to disk and refreshes the list.
+    // Writes one comment to disk and refreshes the list.
     private func save(_ text: String, for id: MatchRecord.ID) {
         history.setComment(text, for: id)
         do {
@@ -63,7 +64,7 @@ struct MatchHistoryView: View {
         }
     }
 
-    /// Debug only: adds the deterministic historical test data (SOFT-005).
+    // Debug only: adds the deterministic historical test data (SOFT-005).
     private func loadSamples() {
         do {
             var all = try MatchHistoryStore.standard.load()

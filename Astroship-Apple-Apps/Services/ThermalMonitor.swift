@@ -11,22 +11,25 @@
 import Combine
 import Foundation
 
-/// How much decoration the screens may draw.
+/** How much decoration the screens may draw.
+*/
 nonisolated enum EffectsLevel: Int, Comparable, Equatable {
-    /// Everything: animation, the starry background image.
+    // Everything: animation, the starry background image.
     case full
-    /// No animation (the system asked us to cool down, or Low Power Mode is on).
+    // No animation (the system asked us to cool down, or Low Power Mode is on).
     case reduced
-    /// No animation and no background image: the flat board only.
+    // No animation and no background image: the flat board only.
     case minimal
 
+    /// Orders levels from full to minimal.
     static func < (lhs: EffectsLevel, rhs: EffectsLevel) -> Bool { lhs.rawValue < rhs.rawValue }
 
     var animationsEnabled: Bool { self == .full }
     var showsBackgroundImage: Bool { self != .minimal }
 }
 
-/// The mapping from the system's thermal state to an effects level.
+/** The mapping from the system's thermal state to an effects level.
+*/
 nonisolated enum ThermalPolicy {
     /// nominal and fair keep everything, serious drops animation, critical drops decoration as well.
     /// Low Power Mode asks for at least `.reduced`.
@@ -53,7 +56,8 @@ nonisolated enum ThermalPolicy {
     }
 }
 
-/// Watches the thermal state and publishes the effects level the screens obey.
+/** Watches the thermal state and publishes the effects level the screens obey.
+*/
 @MainActor
 final class ThermalMonitor: ObservableObject {
     static let shared = ThermalMonitor()
@@ -64,9 +68,9 @@ final class ThermalMonitor: ObservableObject {
     private let lowPowerMode: () -> Bool
     private var observer: (any NSObjectProtocol)?
 
-    /// - Parameters:
-    ///   - thermalState / lowPowerMode: where the readings come from; a test injects its own.
-    ///   - center: where the system posts thermal changes; a test injects its own.
+    // - Parameters:
+    //   - thermalState / lowPowerMode: where the readings come from; a test injects its own.
+    //   - center: where the system posts thermal changes; a test injects its own.
     init(thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
          lowPowerMode: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
          center: NotificationCenter = .default) {

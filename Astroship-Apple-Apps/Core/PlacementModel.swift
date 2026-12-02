@@ -9,7 +9,8 @@
 
 import Foundation
 
-/// One ship the player has placed: its asset and the exact board cells.
+/** One ship the player has placed: its asset and the exact board cells.
+*/
 nonisolated struct PlacedShipPlan: Equatable, Codable {
     var asset: ShipAsset
     var cells: [GridPoint]
@@ -21,7 +22,7 @@ nonisolated struct PlacedShipPlan: Equatable, Codable {
       obeys exactly the same rules as the computer's (never trust a view).
 */
 nonisolated struct PlacementModel: Equatable {
-    /// The board rules the plans are validated against, including the 2D-only depth (SOFT-023).
+    // The board rules the plans are validated against, including the 2D-only depth (SOFT-023).
     private(set) var game: GameState
     private(set) var plans: [PlacedShipPlan] = []
     private(set) var shape: ShipShape
@@ -32,19 +33,19 @@ nonisolated struct PlacementModel: Equatable {
         shape = ShipShape.shapes(forLength: FleetSpec.lengths[0])[0]
     }
 
-    /// The ship waiting to be placed, or nil once all seven are down.
+    // The ship waiting to be placed, or nil once all seven are down.
     var currentLength: Int? {
         plans.count < FleetSpec.lengths.count ? FleetSpec.lengths[plans.count] : nil
     }
 
     var isComplete: Bool { plans.count == FleetSpec.lengths.count }
 
-    /// Shapes the current ship may take.
+    // Shapes the current ship may take.
     var shapes: [ShipShape] {
         currentLength.map { ShipShape.shapes(forLength: $0) } ?? []
     }
 
-    /// Orientations of the current shape (flat ones first).
+    // Orientations of the current shape (flat ones first).
     var orientations: [[GridPoint]] {
         guard let length = currentLength else { return [] }
         return ShipFootprint.orientations(of: shape, length: length, only2D: game.playableDepth == 1)
@@ -122,6 +123,6 @@ nonisolated struct PlacementModel: Equatable {
         return model
     }
 
-    /// Cells already covered by a placed ship, for drawing.
+    // Cells already covered by a placed ship, for drawing.
     var occupied: Set<GridPoint> { Set(plans.flatMap(\.cells)) }
 }

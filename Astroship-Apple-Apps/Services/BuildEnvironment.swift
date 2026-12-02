@@ -8,8 +8,9 @@
 
 import Foundation
 
+/** BuildEnvironment tells the code which build configuration it was compiled as. */
 nonisolated enum BuildEnvironment {
-    /// True when compiled with the Debug configuration.
+    // True when compiled with the Debug configuration.
     static var isDebugBuild: Bool {
         #if DEBUG
         return true
@@ -26,6 +27,6 @@ nonisolated enum BuildEnvironment {
             : "Tap Try again and sign in to Game Center."
     }
 
-    /// The instruction for the configuration this build was made with.
+    // The instruction for the configuration this build was made with.
     static var signInInstruction: String { signInInstruction(debug: isDebugBuild) }
 }

@@ -30,28 +30,30 @@ import Foundation
 import GameKit
 import SwiftUI
 
-/// One received move, for the lobby debug log.
+/** One received move, for the lobby debug log.
+*/
 struct ReceivedMessage: Identifiable {
     let id = UUID()
     let playerName: String
     let message: AstroshipMessage
 }
 
+/** GameSession is the one owner of the Game Center to game wiring: it decodes every incoming move and hands it to the online match. */
 @MainActor
 final class GameSession: ObservableObject {
     static let shared = GameSession()
 
-    /// Ceiling on the debug log. A peer can send a message as fast as the network allows, so the log must not grow
-    /// without bound: 200 entries is far more than a match needs (a match is at most 560 shots).
+    // Ceiling on the debug log. A peer can send a message as fast as the network allows, so the log must not grow
+    // without bound: 200 entries is far more than a match needs (a match is at most 560 shots).
     static let maxLoggedMessages = 200
 
-    /// Valid moves received from the opponent, newest last. Holds at most `maxLoggedMessages`.
+    // Valid moves received from the opponent, newest last. Holds at most `maxLoggedMessages`.
     @Published private(set) var receivedMessages: [ReceivedMessage] = []
-    /// The last move this device sent, if any.
+    // The last move this device sent, if any.
     @Published private(set) var lastSent: AstroshipMessage?
-    /// The last send/decode failure, if any. Shown in the lobby.
+    // The last send/decode failure, if any. Shown in the lobby.
     @Published private(set) var lastError: String?
-    /// The online match in progress, if any (SOFT-003). Set by `startOnlineMatch()`.
+    // The online match in progress, if any (SOFT-003). Set by `startOnlineMatch()`.
     @Published private(set) var online: OnlineMatch?
 
     private init() {
@@ -76,6 +78,7 @@ final class GameSession: ObservableObject {
         send(.ping)
     }
 
+    /// Tells the opponent this player concedes the match.
     func sendSurrender() {
         send(.surrender)
     }

@@ -9,6 +9,7 @@
 
 import Foundation
 
+/** SoloRecorder does everything that follows a finished solo match: history, progress, unlocks and Game Center. */
 @MainActor
 enum SoloRecorder {
     /// Records a finished match. Returns messages for anything that failed; empty when all went well.

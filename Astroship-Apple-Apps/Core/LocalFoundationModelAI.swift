@@ -18,15 +18,17 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Something that can answer a prompt with text: the system model on a device, or a fake in a test.
+/** Something that can answer a prompt with text: the system model on a device, or a fake in a test.
+*/
 nonisolated protocol ShotSuggesting: Sendable {
-    /// True when the model can answer right now.
+    // True when the model can answer right now.
     var isAvailable: Bool { get }
     /// The model's raw answer to a prompt.
     func suggest(prompt: String) async throws -> String
 }
 
-/// The system language model. Unavailable (and never called) when the framework is missing from the SDK.
+/** The system language model. Unavailable (and never called) when the framework is missing from the SDK.
+*/
 nonisolated struct SystemModelSuggester: ShotSuggesting {
     var isAvailable: Bool {
         #if canImport(FoundationModels) && !os(tvOS)
@@ -36,6 +38,7 @@ nonisolated struct SystemModelSuggester: ShotSuggesting {
         #endif
     }
 
+    /// Asks the system model for one cell. Throws when the framework is missing from the SDK.
     func suggest(prompt: String) async throws -> String {
         #if canImport(FoundationModels) && !os(tvOS)
         let session = LanguageModelSession(
@@ -64,12 +67,14 @@ nonisolated struct LocalFoundationModelAI: GameAI {
         self.suggester = suggester
     }
 
+    /// The synchronous shot: always the CrissCross fallback.
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {
         fallback.nextShot(on: game, firingAt: side, using: &random)
     }
 
+    /// The shot the model proposes when it is available and legal; otherwise the CrissCross fallback.
     func chooseShot(on game: GameState,
                     firingAt side: Side,
                     using random: inout SeededGenerator) async -> GridPoint {

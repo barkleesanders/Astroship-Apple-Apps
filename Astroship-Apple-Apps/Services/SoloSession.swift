@@ -9,13 +9,14 @@
 import Combine
 import Foundation
 
+/** SoloSession is where Siri and the lobby find the solo match on screen. */
 @MainActor
 final class SoloSession: ObservableObject {
     static let shared = SoloSession()
 
-    /// The solo match on screen, if any. Set by SoloBattleView while it is visible.
+    // The solo match on screen, if any. Set by SoloBattleView while it is visible.
     @Published var activeMatch: SoloMatch?
-    /// A match somebody asked for (a Siri shortcut); the lobby opens it and clears this.
+    // A match somebody asked for (a Siri shortcut); the lobby opens it and clears this.
     @Published var requestedSettings: SoloSettings?
 
     /// Runs a spoken command on the match on screen, or explains that there is none.

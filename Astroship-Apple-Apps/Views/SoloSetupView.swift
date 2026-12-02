@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/** SoloSetupView lets the player choose the opponent, skill level and 2D-only play before a solo match. */
 struct SoloSetupView: View {
     @State private var skillLevel = Double(SoloSettings.defaultSkillLevel)
     @State private var opponent = OpponentChoice.bySkillLevel
@@ -84,7 +85,8 @@ struct SoloSetupView: View {
     }
 }
 
-/// Where the lobby's navigation stack can go.
+/** Where the lobby's navigation stack can go.
+*/
 enum Route: Hashable {
     case setup
     case solo(SoloSettings)

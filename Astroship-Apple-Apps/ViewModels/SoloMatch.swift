@@ -15,16 +15,17 @@
 import Combine
 import Foundation
 
+/** SoloMatch is one solo match against the computer: it owns the GameState, drives the AI, saves progress and is the VoiceCommandReceiver for solo play. */
 @MainActor
 final class SoloMatch: ObservableObject {
     @Published private(set) var game = GameState()
-    /// The newest thing that happened, in words. The view shows it on screen AND announces it to VoiceOver,
-    /// so nothing is conveyed by sound alone (INTE-005, SOFT-022).
+    // The newest thing that happened, in words. The view shows it on screen AND announces it to VoiceOver,
+    // so nothing is conveyed by sound alone (INTE-005, SOFT-022).
     @Published private(set) var lastEvent = "Place your fleet."
     @Published private(set) var isAIThinking = false
-    /// Shots the player has fired this match.
+    // Shots the player has fired this match.
     @Published private(set) var playerShots = 0
-    /// Set once, when the match ends.
+    // Set once, when the match ends.
     @Published private(set) var finishedRecord: MatchRecord?
 
     let settings: SoloSettings
@@ -35,17 +36,17 @@ final class SoloMatch: ObservableObject {
     private let onFinished: (MatchRecord) -> Void
     private let onChange: (SoloMatchSnapshot?) -> Void
     private var aiTask: Task<Void, Never>?
-    /// Bumped on every reset so an AI turn started before the reset can never touch the new match.
+    // Bumped on every reset so an AI turn started before the reset can never touch the new match.
     private var generation = 0
 
-    /// - Parameters:
-    ///   - seed: makes the match reproducible (SOFT-010). Defaults to a fresh random seed.
-    ///   - thinkDelay: a short pause before the computer fires, so the player can follow the turn. Zero in tests.
-    ///   - onFinished: called once with the MatchRecord when the match ends.
-    ///   - ai: overrides the opponent `settings.strategy` names. For tests that need to observe the AI.
-    ///   - history: past matches AiCarey and AiBlaze learn from (SOFT-018).
-    ///   - restoring: a saved match to carry on with (ELEC-010); its settings and dice replace the ones above.
-    ///   - onChange: called with a snapshot after every change, and with nil once the match has ended.
+    // - Parameters:
+    //   - seed: makes the match reproducible (SOFT-010). Defaults to a fresh random seed.
+    //   - thinkDelay: a short pause before the computer fires, so the player can follow the turn. Zero in tests.
+    //   - onFinished: called once with the MatchRecord when the match ends.
+    //   - ai: overrides the opponent `settings.strategy` names. For tests that need to observe the AI.
+    //   - history: past matches AiCarey and AiBlaze learn from (SOFT-018).
+    //   - restoring: a saved match to carry on with (ELEC-010); its settings and dice replace the ones above.
+    //   - onChange: called with a snapshot after every change, and with nil once the match has ended.
     init(settings: SoloSettings = SoloSettings(),
          ai: (any GameAI)? = nil,
          seed: UInt64 = UInt64.random(in: .min ... .max),
@@ -70,7 +71,7 @@ final class SoloMatch: ObservableObject {
         }
     }
 
-    /// The match as it stands, for saving (ELEC-010).
+    // The match as it stands, for saving (ELEC-010).
     var snapshot: SoloMatchSnapshot {
         SoloMatchSnapshot(settings: settings, game: game, random: random, playerShots: playerShots)
     }
@@ -126,6 +127,7 @@ final class SoloMatch: ObservableObject {
         saveProgress()
     }
 
+    /// Starts the battle once a fleet is placed; says why in `lastEvent` when it cannot.
     func startBattle() {
         do {
             try game.beginBattle()
@@ -228,7 +230,7 @@ final class SoloMatch: ObservableObject {
 
     // MARK: - Words
 
-    /// "row 3, column 4, layer 1": counted from 1, the way a person says it (D-04).
+    // "row 3, column 4, layer 1": counted from 1, the way a person says it (D-04).
     private func describe(_ point: GridPoint) -> String {
         CellState.spoken(point).lowercased()
     }
@@ -275,7 +277,7 @@ extension SoloMatch: VoiceCommandReceiver {
         }
     }
 
-    /// Whose move it is, in words.
+    // Whose move it is, in words.
     private var turnSentence: String {
         switch game.phase {
         case .placement: "Your fleet is being placed."

@@ -10,17 +10,18 @@
 import CoreGraphics
 import Foundation
 
+/** BoardGeometry is the pure arithmetic behind the board: which cell is under a point, glyph size, and pane arrangement. */
 nonisolated enum BoardGeometry {
 
     /// The cell under a point measured from the top-left of the grid, or nil when the point is outside the grid.
     /// A touch in the 2-point gap between cells goes to the cell on its left / above, so no touch is lost.
     static func cell(at point: CGPoint, cell: CGFloat, spacing: CGFloat, layer: Int) -> GridPoint? {
-        guard cell > 0, point.x >= 0, point.y >= 0 else { return nil }
+        // Compared as numbers before any Int conversion: an infinite or NaN point (a gesture glitch) must not trap.
+        guard cell > 0, point.x.isFinite, point.y.isFinite, point.x >= 0, point.y >= 0 else { return nil }
         let pitch = cell + spacing
-        let x = Int(floor(point.x / pitch))
-        let y = Int(floor(point.y / pitch))
-        guard (0 ..< GRID_CONSTANTS.WIDTH).contains(x), (0 ..< GRID_CONSTANTS.HEIGHT).contains(y) else { return nil }
-        return GridPoint(x: x, y: y, z: layer)
+        let column = floor(point.x / pitch), row = floor(point.y / pitch)
+        guard column < CGFloat(GRID_CONSTANTS.WIDTH), row < CGFloat(GRID_CONSTANTS.HEIGHT) else { return nil }
+        return GridPoint(x: Int(column), y: Int(row), z: layer)
     }
 
     /// Font size for a cell's text glyph: 45% of the cell at the default text size, growing with Dynamic Type
@@ -29,7 +30,7 @@ nonisolated enum BoardGeometry {
         min(cell * 0.8, cell * 0.45 * max(scale, 1))
     }
 
-    /// How the two boards are arranged.
+    // How the two boards are arranged.
     enum Arrangement: Equatable {
         case sideBySide
         case stacked

@@ -8,6 +8,7 @@
 
 import SwiftUI
 
+/** OnlineBattleView shows the online match, or says there is none. */
 struct OnlineBattleView: View {
     @ObservedObject private var session = GameSession.shared
     @ObservedObject private var matchmaking = MatchMaking.shared
@@ -34,7 +35,8 @@ struct OnlineBattleView: View {
     }
 }
 
-/// The content of an online match, split out so it can observe the OnlineMatch itself.
+/** The content of an online match, split out so it can observe the OnlineMatch itself.
+*/
 private struct OnlineMatchContent: View {
     @ObservedObject var online: OnlineMatch
     let onLeave: () -> Void

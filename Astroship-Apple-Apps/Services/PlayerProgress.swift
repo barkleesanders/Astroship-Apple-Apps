@@ -33,11 +33,12 @@ nonisolated struct PlayerProgress: Codable, Equatable {
     }
 }
 
-/// Reads and writes PlayerProgress as JSON.
+/** Reads and writes PlayerProgress as JSON.
+*/
 nonisolated struct PlayerProgressStore {
     let url: URL
 
-    /// <Application Support>/Astroship/progress.json
+    // <Application Support>/Astroship/progress.json
     static var standard: PlayerProgressStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
@@ -50,6 +51,7 @@ nonisolated struct PlayerProgressStore {
         return try JSONDecoder().decode(PlayerProgress.self, from: Data(contentsOf: url))
     }
 
+    /// Writes the progress atomically.
     func save(_ progress: PlayerProgress) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(progress).write(to: url, options: .atomic)

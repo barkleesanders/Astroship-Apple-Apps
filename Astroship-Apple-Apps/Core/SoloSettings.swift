@@ -19,7 +19,7 @@ nonisolated enum AIStrategy: String, Codable, CaseIterable, Equatable {
     case aiBlaze = "AiBlaze"
     case localModel = "LocalFoundationModel"
 
-    /// The name shown on the solo setup screen and stored in a MatchRecord.
+    // The name shown on the solo setup screen and stored in a MatchRecord.
     var displayName: String { rawValue }
 
     /// Builds the opponent this strategy names.
@@ -38,9 +38,10 @@ nonisolated enum AIStrategy: String, Codable, CaseIterable, Equatable {
     }
 }
 
-/// Who plays the computer side when the player picks something other than the skill-level opponent.
+/** Who plays the computer side when the player picks something other than the skill-level opponent.
+*/
 nonisolated enum OpponentChoice: String, Codable, CaseIterable, Equatable {
-    /// Skill level decides: 0 plays DumbScan, 1 to 10 plays CrissCross (ASSUMED, D-03).
+    // Skill level decides: 0 plays DumbScan, 1 to 10 plays CrissCross (ASSUMED, D-03).
     case bySkillLevel = "Skill level"
     case carey = "AiCarey"
     case blaze = "AiBlaze"
@@ -59,12 +60,12 @@ nonisolated struct SoloSettings: Codable, Equatable, Hashable {
     static let playerSkillRange = 1 ... 10
     static let defaultSkillLevel = 5
 
-    /// Always inside `skillRange`.
+    // Always inside `skillRange`.
     private(set) var skillLevel: Int
     var opponent: OpponentChoice
     var only2D: Bool
 
-    /// Clamps to 0...10. Use `forPlayer(skillLevel:)` for anything a player typed or dragged.
+    // Clamps to 0...10. Use `forPlayer(skillLevel:)` for anything a player typed or dragged.
     init(skillLevel: Int = SoloSettings.defaultSkillLevel,
          opponent: OpponentChoice = .bySkillLevel,
          only2D: Bool = false) {
@@ -91,7 +92,7 @@ nonisolated struct SoloSettings: Codable, Equatable, Hashable {
         }
     }
 
-    /// Layers the match uses: 1 for a 2D-only match, otherwise the full depth.
+    // Layers the match uses: 1 for a 2D-only match, otherwise the full depth.
     var playableDepth: Int { only2D ? GRID_CONSTANTS.ONLY_2D_DEPTH : GRID_CONSTANTS.DEPTH }
 
     /// Builds the opponent for this setup.
@@ -99,7 +100,7 @@ nonisolated struct SoloSettings: Codable, Equatable, Hashable {
         strategy.makeAI(skillLevel: skillLevel, history: history)
     }
 
-    /// Shown on the solo setup screen before the match starts (SOFT-009).
+    // Shown on the solo setup screen before the match starts (SOFT-009).
     var setupSummary: String {
         let base = "\(strategy.displayName), skill level \(skillLevel) of \(Self.skillRange.upperBound)"
         return only2D ? base + ", 2D only" : base

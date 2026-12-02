@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/** PlacementView lets the player place the seven ships by hand, or take a random fleet. */
 struct PlacementView: View {
     @State private var model: PlacementModel
     @State private var layer = 0
@@ -101,7 +102,7 @@ struct PlacementView: View {
         }
     }
 
-    /// Places the current ship with its corner at the cell that was played.
+    // Places the current ship with its corner at the cell that was played.
     private func place(at point: GridPoint) {
         do {
             try model.place(at: point)

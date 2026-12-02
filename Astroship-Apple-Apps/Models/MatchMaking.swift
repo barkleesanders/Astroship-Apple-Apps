@@ -8,16 +8,16 @@
 // Wire onDataReceived to your game model; validate every incoming move there.
 // Ship placement, turn ownership, move encoding, and game rules remain app logic.
 
-/**
-Includes two-player matchmaking, a SwiftUI lobby, reliable data sending, and disconnect handling using Apple’s GameKit matchmaking.
-
-Add it alongside GameCenterSDK.swift, then place MatchMakingView() in your lobby. Astroship move validation and turn logic still need wiring.
-*/
+//
+// Includes two-player matchmaking, a SwiftUI lobby, reliable data sending, and disconnect handling using Apple’s GameKit matchmaking.
+//
+// Add it alongside GameCenterSDK.swift, then place MatchMakingView() in your lobby. Astroship move validation and turn logic still need wiring.
 
 import Combine
 @preconcurrency import GameKit
 import SwiftUI
 
+/** MatchMaking finds an opponent through Game Center, owns the live GKMatch, and delivers the peer's data. */
 @MainActor
 final class MatchMaking: NSObject, ObservableObject {
     static let shared = MatchMaking()
@@ -28,14 +28,15 @@ final class MatchMaking: NSObject, ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published fileprivate var presentation: MatchMakingPresentation?
 
-    /// Called on the main thread. Set before opening matchmaking so early
-    /// messages are handled. Do not replace match.delegate; this object owns it.
+    // Called on the main thread. Set before opening matchmaking so early
+    // messages are handled. Do not replace match.delegate; this object owns it.
     var onDataReceived: ((Data, GKPlayer) -> Void)?
 
     var opponentName: String? { match?.players.first?.displayName }
 
     private override init() { super.init() }
 
+    /// Opens Game Center matchmaking. Requires a signed-in player.
     func findOpponent() {
         guard GKLocalPlayer.local.isAuthenticated else {
             report("Sign in to Game Center before finding an opponent.")
@@ -71,6 +72,7 @@ final class MatchMaking: NSObject, ObservableObject {
         }
     }
 
+    /// Disconnects from the match, tells the online match the peer is gone, and resets the lobby.
     func leaveMatch() {
         let previousMatch = match
         match = nil
@@ -106,6 +108,7 @@ final class MatchMaking: NSObject, ObservableObject {
 }
 
 extension MatchMaking: GKMatchmakerViewControllerDelegate {
+    /// GameKit callback: the player cancelled matchmaking.
     nonisolated func matchmakerViewControllerWasCancelled(_ viewController: GKMatchmakerViewController) {
         DispatchQueue.main.async { [weak self] in
             self?.presentation = nil
@@ -113,6 +116,7 @@ extension MatchMaking: GKMatchmakerViewControllerDelegate {
         }
     }
 
+    /// GameKit callback: matchmaking failed.
     nonisolated func matchmakerViewController(
         _ viewController: GKMatchmakerViewController, didFailWithError error: Error
     ) {
@@ -122,6 +126,7 @@ extension MatchMaking: GKMatchmakerViewControllerDelegate {
         }
     }
 
+    /// GameKit callback: an opponent was found and the match is ready.
     nonisolated func matchmakerViewController(
         _ viewController: GKMatchmakerViewController, didFind match: GKMatch
     ) {
@@ -139,6 +144,7 @@ extension MatchMaking: GKMatchmakerViewControllerDelegate {
 }
 
 extension MatchMaking: GKMatchDelegate {
+    /// GameKit callback: the opponent sent data. It is only forwarded to `onDataReceived`.
     nonisolated func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
         nonisolated(unsafe) let received = match
         nonisolated(unsafe) let sender = player
@@ -148,6 +154,7 @@ extension MatchMaking: GKMatchDelegate {
         }
     }
 
+    /// GameKit callback: a player connected or disconnected.
     nonisolated func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
         nonisolated(unsafe) let changed = match
         DispatchQueue.main.async { [weak self] in
@@ -161,6 +168,7 @@ extension MatchMaking: GKMatchDelegate {
         }
     }
 
+    /// GameKit callback: the match connection failed.
     nonisolated func match(_ match: GKMatch, didFailWithError error: Error?) {
         nonisolated(unsafe) let failed = match
         DispatchQueue.main.async { [weak self] in
@@ -171,11 +179,13 @@ extension MatchMaking: GKMatchDelegate {
     }
 }
 
+/** MatchMakingPresentation wraps the controller GameKit built so a sheet can show it. */
 fileprivate struct MatchMakingPresentation: Identifiable {
     let id = UUID()
     let controller: GKMatchmakerViewController
 }
 
+/** MatchMakingControllerView shows the GameKit matchmaking controller inside SwiftUI. */
 @MainActor
 fileprivate struct MatchMakingControllerView: View {
     let controller: GKMatchmakerViewController
@@ -185,8 +195,9 @@ fileprivate struct MatchMakingControllerView: View {
     }
 }
 
-/// A ready-to-use lobby. Keep mounted during the match, or build your own UI
-/// observing MatchMaking.shared and present its matchmaker from your lobby.
+/** A ready-to-use lobby. Keep mounted during the match, or build your own UI
+    observing MatchMaking.shared and present its matchmaker from your lobby.
+*/
 @MainActor
 struct MatchMakingView: View {
     @ObservedObject private var gameCenter = GameCenterSDK.shared

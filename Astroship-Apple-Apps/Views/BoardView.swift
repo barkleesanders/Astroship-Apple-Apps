@@ -16,23 +16,24 @@
 
 import SwiftUI
 
+/** BoardView draws one layer of a battle grid and turns touch, Apple Pencil and pointer input into a cell. */
 struct BoardView: View {
     let title: String
-    /// grid[z][y][x]
+    // grid[z][y][x]
     let grid: [[[CellState]]]
-    /// Which of the DEPTH layers to draw.
+    // Which of the DEPTH layers to draw.
     let layer: Int
-    /// True for the opponent's grid: an unhit ship is drawn as fog.
+    // True for the opponent's grid: an unhit ship is drawn as fog.
     let hidesShips: Bool
-    /// Side of one square cell, in points. Use `cellSize(fitting:)` so the whole grid fits the space it is given.
+    // Side of one square cell, in points. Use `cellSize(fitting:)` so the whole grid fits the space it is given.
     let cell: CGFloat
-    /// Nil makes the board read-only (my own fleet). Called with the cell the touch, Pencil or pointer lifted on.
+    // Nil makes the board read-only (my own fleet). Called with the cell the touch, Pencil or pointer lifted on.
     var onTap: ((GridPoint) -> Void)?
-    /// Placement mode: any cell can be tapped, not just fog.
+    // Placement mode: any cell can be tapped, not just fog.
     var tapsAnyCell = false
-    /// Called while a finger, Pencil or pointer is over the board with the aimed cell, and with nil when it leaves.
+    // Called while a finger, Pencil or pointer is over the board with the aimed cell, and with nil when it leaves.
     var onAim: ((GridPoint?) -> Void)?
-    /// Cells to outline (the ship being placed). Only those on `layer` are drawn.
+    // Cells to outline (the ship being placed). Only those on `layer` are drawn.
     var highlight: Set<GridPoint> = []
 
     static let spacing: CGFloat = 2
@@ -62,7 +63,7 @@ struct BoardView: View {
         }
     }
 
-    /// The grid of cells with the shared touch / Pencil / pointer input on top.
+    // The grid of cells with the shared touch / Pencil / pointer input on top.
     private var cells: some View {
         VStack(spacing: Self.spacing) {
             ForEach(0 ..< GRID_CONSTANTS.HEIGHT, id: \.self) { y in
@@ -103,7 +104,7 @@ struct BoardView: View {
         onAim?(point)
     }
 
-    /// True when a tap on `point` should be passed on.
+    // True when a tap on `point` should be passed on.
     private func accepts(_ point: GridPoint) -> Bool {
         guard onTap != nil else { return false }
         return tapsAnyCell || state(at: point) == .fog
@@ -145,16 +146,17 @@ struct BoardView: View {
     }
 }
 
-/// One cell: a shape plus a text label for its state.
+/** One cell: a shape plus a text label for its state.
+*/
 struct CellView: View {
     let state: CellState
     let size: CGFloat
     var highContrast = false
-    /// Dynamic Type factor, 1 at the default text size (INTE-006).
+    // Dynamic Type factor, 1 at the default text size (INTE-006).
     var textScale: CGFloat = 1
-    /// A finger, Pencil or pointer is aiming at this cell.
+    // A finger, Pencil or pointer is aiming at this cell.
     var isAimed = false
-    /// The cell belongs to the ship being placed.
+    // The cell belongs to the ship being placed.
     var isHighlighted = false
 
     var body: some View {

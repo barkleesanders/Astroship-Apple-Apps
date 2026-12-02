@@ -22,11 +22,12 @@ nonisolated struct SoloMatchSnapshot: Codable, Equatable {
     var playerShots: Int
 }
 
-/// Reads and writes the single in-progress match as JSON.
+/** Reads and writes the single in-progress match as JSON.
+*/
 nonisolated struct SoloMatchStore {
     let url: URL
 
-    /// <Application Support>/Astroship/solo-match.json
+    // <Application Support>/Astroship/solo-match.json
     static var standard: SoloMatchStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
@@ -45,11 +46,13 @@ nonisolated struct SoloMatchStore {
         return snapshot
     }
 
+    /// Writes the snapshot atomically, so a crash mid-write never leaves half a file.
     func save(_ snapshot: SoloMatchSnapshot) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
     }
 
+    /// Deletes the saved match, for example when it has finished.
     func clear() {
         try? FileManager.default.removeItem(at: url)
     }

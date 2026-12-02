@@ -4,35 +4,36 @@
 // For support email dev@astroship.store at Sol-X LLC
 // Requirements doc: https://github.com/Sol-X-LLC/Astroship-Product-Requirements-Document
 
-/** Two computer opponents for solo human play:
-    - DumbScanAI  fires at random (SOFT-008)
-    - CrissCrossAI  smarter algorithm (SOFT-007)
- 
-    THE BOARD lives in Astroship-Apple0Apps/Core/GridPoint, CellState, GameState:
-    - Origin (0, 0, 0) is the top-left of the front layer using https://en.wikipedia.org/wiki/Right-hand_rule
-    - x = column,   left to right           (0 up to Grid.WIDTH)
-    - y = row,          top to bottom      (0 up to Grid.HEIGHT)
-    - z = layer,        into the screen    (0 up toGrid. DEPTH)
- 
-    FAIR PLAY  (SOFT-012):
-    The AI only reads cells that are revealed (a hit or a miss). A hidden ship looks exactly like empty water to it, so it cannot cheat.
- */
+// Two computer opponents for solo human play:
+// - DumbScanAI  fires at random (SOFT-008)
+// - CrissCrossAI  smarter algorithm (SOFT-007)
+//
+// THE BOARD lives in Astroship-Apple0Apps/Core/GridPoint, CellState, GameState:
+// - Origin (0, 0, 0) is the top-left of the front layer using https://en.wikipedia.org/wiki/Right-hand_rule
+// - x = column,   left to right           (0 up to Grid.WIDTH)
+// - y = row,          top to bottom      (0 up to Grid.HEIGHT)
+// - z = layer,        into the screen    (0 up toGrid. DEPTH)
+//
+// FAIR PLAY  (SOFT-012):
+// The AI only reads cells that are revealed (a hit or a miss). A hidden ship looks exactly like empty water to it, so it cannot cheat.
 
 // Standard libraries
 import Foundation               // TODO
 
 
-/// SeededGenerator struct creates reproducible random numbers , the same seed alwaysgives the same sequence of numbers (SOFT-010).
-/// - Swift's built-in random cannot be given a "seed", and without a seed, a test could never replay the samegame twice.
+/** SeededGenerator struct creates reproducible random numbers , the same seed alwaysgives the same sequence of numbers (SOFT-010).
+    - Swift's built-in random cannot be given a "seed", and without a seed, a test could never replay the samegame twice.
+*/
 nonisolated struct SeededGenerator: RandomNumberGenerator, Codable, Equatable {
-    /// The whole generator state. It is a single number, so a match in progress can be saved and resumed
-    /// shot for shot (ELEC-010).
+    // The whole generator state. It is a single number, so a match in progress can be saved and resumed
+    // shot for shot (ELEC-010).
     private(set) var state: UInt64
 
     init(seed: UInt64) {
         state = seed
     }
 
+    /// The next 64 random bits. The same seed always gives the same sequence.
     mutating func next() -> UInt64 {
         state = state &+ 0x9E37_79B9_7F4A_7C15
         var z = state
@@ -43,8 +44,9 @@ nonisolated struct SeededGenerator: RandomNumberGenerator, Codable, Equatable {
 }
 
 
-/// The computer-opponent "protocol" (an interface)
-/// - For adding a new computer opponent in the future (e.g. Local Apple-Intelligence foundation model)
+/** The computer-opponent "protocol" (an interface)
+    - For adding a new computer opponent in the future (e.g. Local Apple-Intelligence foundation model)
+*/
 nonisolated protocol GameAI: Sendable {
     
     var name: String { get } /// Name of "DumbScan" or "CrissCross".
@@ -113,8 +115,8 @@ nonisolated func unknownCells(on grid: [[[CellState]]], depth: Int = GRID_CONSTA
 }
 
 
-/// Returned by an AI that has no legal cell left (the game is over). It is off the board on purpose, so
-/// `GameState.fire` throws `.outOfBounds` for it and changes nothing.
+// Returned by an AI that has no legal cell left (the game is over). It is off the board on purpose, so
+// `GameState.fire` throws `.outOfBounds` for it and changes nothing.
 nonisolated let noShotLeft = GridPoint(x: -1, y: -1, z: -1)
 
 
@@ -147,6 +149,7 @@ nonisolated func neighbours(of point: GridPoint) -> [GridPoint] {
 nonisolated struct DumbScanAI: GameAI {
     let name = "DumbScan"
 
+    /// CrissCross: usually a considered shot (finish a wounded ship, else the checkerboard); sometimes a mistake, by skill level.
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {
@@ -161,10 +164,10 @@ nonisolated struct DumbScanAI: GameAI {
     }
 }
 
-/** The cells next to a hit on a ship that is not sunk yet, which are still unknown.
-    - Shared by every AI that has a TARGET mode, so finishing a wounded ship works the same way everywhere.
-    - Empty when no ship is wounded.
-*/
+// The cells next to a hit on a ship that is not sunk yet, which are still unknown.
+// - Shared by every AI that has a TARGET mode, so finishing a wounded ship works the same way everywhere.
+// - Empty when no ship is wounded.
+/// Every unknown cell next to a hit on a ship that is not sunk yet.
 nonisolated func woundedCandidates(on board: [[[CellState]]],
                                    ships: [PlacedShip],
                                    depth: Int) -> [GridPoint] {
@@ -196,18 +199,19 @@ nonisolated func woundedCandidates(on board: [[[CellState]]],
 */
 nonisolated struct CrissCrossAI: GameAI {
     let name = "CrissCross"
-    /// 1 to 10 (0 is clamped to 1 here; level 0 is DumbScan).
+    // 1 to 10 (0 is clamped to 1 here; level 0 is DumbScan).
     let skillLevel: Int
 
     init(skillLevel: Int = SoloSettings.skillRange.upperBound) {
         self.skillLevel = min(max(skillLevel, SoloSettings.playerSkillRange.lowerBound), SoloSettings.skillRange.upperBound)
     }
 
-    /// The chance, 0 to 0.36, that a shot is a mistake instead of a considered move.
+    // The chance, 0 to 0.36, that a shot is a mistake instead of a considered move.
     var errorRate: Double {
         Double(SoloSettings.skillRange.upperBound - skillLevel) * 0.04
     }
 
+    /// DumbScan: any unknown cell, at random.
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {
@@ -230,7 +234,7 @@ nonisolated struct CrissCrossAI: GameAI {
         return hunt(on: board, depth: depth, using: &random)
     }
 
-    /// Fires on a checkerboard square (x + y + z is even), if somehow none is left, falls back to any open square.
+    // Fires on a checkerboard square (x + y + z is even), if somehow none is left, falls back to any open square.
     private func hunt(on board: [[[CellState]]],
                       depth: Int,
                       using random: inout SeededGenerator) -> GridPoint {
@@ -250,10 +254,10 @@ nonisolated struct CrissCrossAI: GameAI {
 */
 nonisolated enum AIFleet {
 
-    /// Seven straight ships, lengths 2 to 5. The same lengths as `FleetSpec.lengths`.
+    // Seven straight ships, lengths 2 to 5. The same lengths as `FleetSpec.lengths`.
     static let straightLengths = FleetSpec.lengths
 
-    /// Thrown if a ship somehow cannot be placed.
+    // Thrown if a ship somehow cannot be placed.
     enum PlacementError: Error {
         case couldNotPlace(length: Int)
     }
@@ -284,7 +288,7 @@ nonisolated enum AIFleet {
         }
     }
 
-    /// Tries random spots until the ship fits with no overlap.
+    // Tries random spots until the ship fits with no overlap.
     private static func placeOneShip(length: Int,
                                      on game: inout GameState,
                                      forOpponent: Bool,

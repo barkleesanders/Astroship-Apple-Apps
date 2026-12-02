@@ -11,25 +11,30 @@
 import Combine
 import Foundation
 
-/// One reading.
+/** One reading.
+*/
 nonisolated struct EnergySample: Codable, Equatable {
     var date: Date
-    /// `ProcessInfo.ThermalState` as text: nominal, fair, serious or critical.
+    // `ProcessInfo.ThermalState` as text: nominal, fair, serious or critical.
     var thermalState: String
     var lowPowerMode: Bool
-    /// Total CPU seconds this process has used (user + system).
+    // Total CPU seconds this process has used (user + system).
     var cpuSeconds: Double
-    /// Memory footprint in bytes.
+    // Memory footprint in bytes.
     var memoryBytes: UInt64
 }
 
-/// Takes one reading. The system probe reads the process; a test passes its own.
+/** Takes one reading. The system probe reads the process; a test passes its own.
+*/
 nonisolated protocol EnergyProbe: Sendable {
+    /// Reads the process now.
     func sample(at date: Date) -> EnergySample
 }
 
-/// Reads the real process.
+/** Reads the real process.
+*/
 nonisolated struct SystemEnergyProbe: EnergyProbe {
+    /// Reads CPU time, memory, thermal state and Low Power Mode.
     func sample(at date: Date) -> EnergySample {
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
@@ -44,7 +49,7 @@ nonisolated struct SystemEnergyProbe: EnergyProbe {
         )
     }
 
-    /// Resident memory from the kernel's task info; 0 if the call fails.
+    // Resident memory from the kernel's task info; 0 if the call fails.
     private static func footprint() -> UInt64 {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
@@ -99,12 +104,14 @@ final class EnergyLog: ObservableObject {
         }
     }
 
+    /// Stops sampling.
     func stop() {
         task?.cancel()
         task = nil
         isRunning = false
     }
 
+    /// Throws every sample away.
     func clear() {
         samples.removeAll()
     }

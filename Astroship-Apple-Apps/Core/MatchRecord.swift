@@ -23,16 +23,16 @@ nonisolated struct MatchRecord: Codable, Equatable, Identifiable {
 
     var id = UUID()
     var date = Date()
-    /// `AIStrategy.rawValue` of the opponent.
+    // `AIStrategy.rawValue` of the opponent.
     var strategy: String
     var skillLevel: Int
-    /// From the player's point of view.
+    // From the player's point of view.
     var outcome: Outcome
-    /// Shots the player fired in the match.
+    // Shots the player fired in the match.
     var shotCount: Int
-    /// Cells the player's ships occupied. Nil in records written before AiCarey / AiBlaze existed.
+    // Cells the player's ships occupied. Nil in records written before AiCarey / AiBlaze existed.
     var playerShipCells: [GridPoint]?
-    /// The player's own note about the match (SOFT-005).
+    // The player's own note about the match (SOFT-005).
     var comment: String?
 }
 
@@ -42,7 +42,7 @@ nonisolated struct MatchRecord: Codable, Equatable, Identifiable {
 */
 nonisolated struct MatchHistory: Codable, Equatable {
     static let maxRecords = 500
-    /// A comment is a short note, not a document.
+    // A comment is a short note, not a document.
     static let maxCommentLength = 500
 
     private(set) var records: [MatchRecord] = []
@@ -51,6 +51,7 @@ nonisolated struct MatchHistory: Codable, Equatable {
         self.records = Array(records.suffix(Self.maxRecords))
     }
 
+    /// Appends a record, dropping the oldest past `maxRecords`.
     mutating func add(_ record: MatchRecord) {
         records.append(record)
         if records.count > Self.maxRecords {
@@ -99,7 +100,7 @@ nonisolated enum HistoricalTestData {
         }
     }
 
-    /// 16 random bytes from the seeded generator, so fixture ids are stable between runs.
+    // 16 random bytes from the seeded generator, so fixture ids are stable between runs.
     private static func UUID_BYTES(seeded random: inout SeededGenerator) -> uuid_t {
         let a = random.next(), b = random.next()
         return (UInt8(truncatingIfNeeded: a), UInt8(truncatingIfNeeded: a >> 8), UInt8(truncatingIfNeeded: a >> 16),
@@ -111,11 +112,12 @@ nonisolated enum HistoricalTestData {
     }
 }
 
-/// Reads and writes a MatchHistory as JSON.
+/** Reads and writes a MatchHistory as JSON.
+*/
 nonisolated struct MatchHistoryStore {
     let url: URL
 
-    /// <Application Support>/Astroship/match-history.json
+    // <Application Support>/Astroship/match-history.json
     static var standard: MatchHistoryStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
@@ -129,6 +131,7 @@ nonisolated struct MatchHistoryStore {
         return try JSONDecoder().decode(MatchHistory.self, from: Data(contentsOf: url))
     }
 
+    /// Writes the whole history atomically.
     func save(_ history: MatchHistory) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(history).write(to: url, options: .atomic)

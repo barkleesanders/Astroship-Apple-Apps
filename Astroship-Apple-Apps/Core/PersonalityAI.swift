@@ -26,7 +26,7 @@ nonisolated struct HistoryHeatmap: Equatable, Sendable {
         self.counts = counts
     }
 
-    /// True when there is no history to learn from.
+    // True when there is no history to learn from.
     var isEmpty: Bool { counts.isEmpty }
 
     /// 1 plus the number of past matches that had a ship on `point`.
@@ -35,7 +35,7 @@ nonisolated struct HistoryHeatmap: Equatable, Sendable {
     }
 }
 
-/// A weighted random pick: each choice is chosen with a chance proportional to its weight.
+// A weighted random pick: each choice is chosen with a chance proportional to its weight.
 private nonisolated func weightedPick(_ choices: [GridPoint],
                                       weight: (GridPoint) -> Int,
                                       using random: inout SeededGenerator) -> GridPoint? {
@@ -58,6 +58,7 @@ nonisolated struct AiCareyAI: GameAI {
     let name = "AiCarey"
     let heatmap: HistoryHeatmap
 
+    /// AiCarey: finish a wounded ship, else a history-weighted pick on the checkerboard.
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {
@@ -83,6 +84,7 @@ nonisolated struct AiBlazeAI: GameAI {
     let name = "AiBlaze"
     let heatmap: HistoryHeatmap
 
+    /// AiBlaze: finish a wounded ship, else the hottest cell in the history, with a random shot one time in six.
     func nextShot(on game: GameState,
                   firingAt side: Side,
                   using random: inout SeededGenerator) -> GridPoint {

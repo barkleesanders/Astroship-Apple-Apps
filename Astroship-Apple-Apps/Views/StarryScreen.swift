@@ -9,10 +9,12 @@
 
 import SwiftUI
 
-/// Puts the starry background behind a screen and forces the dark appearance.
+/** Puts the starry background behind a screen and forces the dark appearance.
+*/
 struct StarryScreen: ViewModifier {
     @ObservedObject private var thermal = ThermalMonitor.shared
 
+    /// Draws the content over the dark starry background.
     func body(content: Content) -> some View {
         content
             .preferredColorScheme(.dark)

@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/** MyApp is the app entry point: one window that shows the lobby in the dark starry look. */
 @main struct MyApp: App {
     var body: some Scene {
         WindowGroup {

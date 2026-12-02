@@ -11,7 +11,8 @@
 
 import AppIntents
 
-/// Opens a new solo match at a chosen skill level.
+/** Opens a new solo match at a chosen skill level.
+*/
 struct StartSoloMatchIntent: AppIntent {
     nonisolated static var title: LocalizedStringResource { "Start a Solo Match" }
     nonisolated static var description: IntentDescription {
@@ -22,6 +23,7 @@ struct StartSoloMatchIntent: AppIntent {
     @Parameter(title: "Skill level", default: 5, inclusiveRange: (1, 10))
     var skillLevel: Int
 
+    /// Asks the lobby to open a solo match at the chosen skill level.
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = SoloSettings.forPlayer(skillLevel: skillLevel)
@@ -30,7 +32,8 @@ struct StartSoloMatchIntent: AppIntent {
     }
 }
 
-/// Fires at one cell of the match on screen.
+/** Fires at one cell of the match on screen.
+*/
 struct FireAtCellIntent: AppIntent {
     nonisolated static var title: LocalizedStringResource { "Fire at a Cell" }
     nonisolated static var description: IntentDescription {
@@ -47,6 +50,7 @@ struct FireAtCellIntent: AppIntent {
     @Parameter(title: "Layer", default: 1, inclusiveRange: (1, 4))
     var layer: Int
 
+    /// Fires at the cell that was spoken, through the VoiceCommand seam.
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let outcome = SoloSession.shared.handle(.fire(row: row, column: column, layer: layer))
@@ -54,29 +58,34 @@ struct FireAtCellIntent: AppIntent {
     }
 }
 
-/// Starts the battle once the fleet is placed.
+/** Starts the battle once the fleet is placed.
+*/
 struct StartBattleIntent: AppIntent {
     nonisolated static var title: LocalizedStringResource { "Start the Battle" }
     nonisolated static var openAppWhenRun: Bool { false }
 
+    /// Starts the battle through the VoiceCommand seam.
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         .result(dialog: IntentDialog(stringLiteral: SoloSession.shared.handle(.startBattle).spoken))
     }
 }
 
-/// Reads the newest event and whose turn it is.
+/** Reads the newest event and whose turn it is.
+*/
 struct MatchStatusIntent: AppIntent {
     nonisolated static var title: LocalizedStringResource { "Match Status" }
     nonisolated static var openAppWhenRun: Bool { false }
 
+    /// Reads the match status through the VoiceCommand seam.
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         .result(dialog: IntentDialog(stringLiteral: SoloSession.shared.handle(.status).spoken))
     }
 }
 
-/// The phrases Siri recognises without any setup by the player.
+/** The phrases Siri recognises without any setup by the player.
+*/
 struct AstroshipShortcuts: AppShortcutsProvider {
     nonisolated static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartSoloMatchIntent(), phrases: ["Start a solo match in \(.applicationName)"],

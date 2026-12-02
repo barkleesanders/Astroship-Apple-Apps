@@ -8,11 +8,11 @@ import SwiftData                // TODO or "GRDB" (feature-rich SQLite toolkit i
 import DeveloperToolsSupport    // Used to define images in "ShipAsset" struct
 import SwiftUI                  // Used to define SF Symbols in "ShipAsset" struct
 
-/** TODO
- private let fileOnlySpeed = 5.0       // only Ship.swift
- public let publicSpeed = 10.0         // also visible to other modules/frameworks
-*/
+// TODO
+// private let fileOnlySpeed = 5.0       // only Ship.swift
+// public let publicSpeed = 10.0         // also visible to other modules/frameworks
 // enum namespace
+/** SHIP_CONSTANTS holds the ship length limits, footprint names and skins. */
 nonisolated enum SHIP_CONSTANTS{
     static let MIN_SHIP_LENGTH = 2
     static let MAX_SHIP_LENGTH = 5

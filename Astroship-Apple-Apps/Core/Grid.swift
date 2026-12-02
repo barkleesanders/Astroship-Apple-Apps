@@ -27,7 +27,7 @@ nonisolated struct GridPoint: Hashable, Codable, Equatable, CustomStringConverti
         self.z = z
     }
 
-    /// True when the point is on the board in all three axes.
+    // True when the point is on the board in all three axes.
     var isInBounds: Bool {
         (0..<GRID_CONSTANTS.WIDTH).contains(x)
             && (0..<GRID_CONSTANTS.HEIGHT).contains(y)
@@ -43,7 +43,8 @@ nonisolated struct GridPoint: Hashable, Codable, Equatable, CustomStringConverti
     var description: String { "(\(x), \(y), \(z))" }
 }
 
-/// Enum namespace for every grid, MoveCodec bound check, and UI layout
+/** Enum namespace for every grid, MoveCodec bound check, and UI layout
+*/
 nonisolated enum GRID_CONSTANTS{
     static let WIDTH = 14               // The Duo screen is 1.4 to 1 when folded and unfoled
     static let HEIGHT = 10
@@ -71,12 +72,11 @@ struct GridAsset: Codable, Equatable {
     var yAxisLength = GRID_CONSTANTS.HEIGHT
     var zAxisLength = GRID_CONSTANTS.DEPTH
 
-    /** Each grid state is a 3D array of CellState (Core/CellState.swift):
-        - fog, ship, hit, miss, radar, empty — distinguished by shape + label, never by colour alone (INTE-001).
-        - gridState[z][y][x] — z layer outermost, then row y, then column x
-        - A shot (x, y, z) reads gridState[z][y][x].
-        - GameState (Core/GameState.swift) owns the rules that change these cells.
-    */
+    // Each grid state is a 3D array of CellState (Core/CellState.swift):
+    // - fog, ship, hit, miss, radar, empty — distinguished by shape + label, never by colour alone (INTE-001).
+    // - gridState[z][y][x] — z layer outermost, then row y, then column x
+    // - A shot (x, y, z) reads gridState[z][y][x].
+    // - GameState (Core/GameState.swift) owns the rules that change these cells.
     var myGridState = CellState.freshGrid()
     
     // See Ship.swift for custom data type

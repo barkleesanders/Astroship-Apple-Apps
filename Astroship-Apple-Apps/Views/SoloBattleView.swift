@@ -11,6 +11,7 @@
 import os
 import SwiftUI
 
+/** SoloBattleView is the solo match screen: placement, then firing at the computer. */
 struct SoloBattleView: View {
     @StateObject private var match: SoloMatch
     @State private var layer = 0
@@ -22,9 +23,9 @@ struct SoloBattleView: View {
 
     private static let log = Logger(subsystem: "store.astroship", category: "solo-match")
 
-    /// - Parameters:
-    ///   - restoring: a saved match to carry on with (ELEC-010).
-    ///   - history: past matches AiCarey and AiBlaze learn from (SOFT-018).
+    // - Parameters:
+    //   - restoring: a saved match to carry on with (ELEC-010).
+    //   - history: past matches AiCarey and AiBlaze learn from (SOFT-018).
     init(settings: SoloSettings,
          restoring snapshot: SoloMatchSnapshot? = nil,
          history: [MatchRecord] = []) {
@@ -113,8 +114,8 @@ struct SoloBattleView: View {
         }
     }
 
-    /// Two panes: side by side when the space allows, stacked otherwise (INTE-008, D-06).
-    /// Each pane's cell size is measured from the space it really gets.
+    // Two panes: side by side when the space allows, stacked otherwise (INTE-008, D-06).
+    // Each pane's cell size is measured from the space it really gets.
     @ViewBuilder
     private func boards(in size: CGSize) -> some View {
         let gap: CGFloat = 12

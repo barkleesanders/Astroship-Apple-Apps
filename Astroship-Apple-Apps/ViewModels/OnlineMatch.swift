@@ -17,28 +17,30 @@
 import Combine
 import Foundation
 
-/// How an online match ended, and whether the other player's answers were proven honest.
+/** How an online match ended, and whether the other player's answers were proven honest.
+*/
 nonisolated enum OnlineResult: Equatable {
-    /// All of the loser's ships sank and both placements checked out against their commitments.
+    // All of the loser's ships sank and both placements checked out against their commitments.
     case verified(winner: Side)
-    /// The match ended by surrender; nothing is left to verify.
+    // The match ended by surrender; nothing is left to verify.
     case surrendered(winner: Side)
-    /// A reveal failed verification (or the peer broke the protocol): the match is void.
+    // A reveal failed verification (or the peer broke the protocol): the match is void.
     case cheatingDetected(String)
-    /// The connection dropped before the match finished.
+    // The connection dropped before the match finished.
     case disconnected
 }
 
+/** OnlineMatch is one online match over the Game Center transport, using the commitment protocol of D-02. It knows nothing about GameKit. */
 @MainActor
 final class OnlineMatch: ObservableObject {
     enum Stage: Equatable {
-        /// Ships are being placed on this device.
+        // Ships are being placed on this device.
         case placing
-        /// My commitment is sent; waiting for the opponent's.
+        // My commitment is sent; waiting for the opponent's.
         case awaitingOpponentCommitment
-        /// Shots are being exchanged.
+        // Shots are being exchanged.
         case battle
-        /// A fleet sank. Both sides now reveal and verify.
+        // A fleet sank. Both sides now reveal and verify.
         case revealing
         case finished(OnlineResult)
     }
@@ -54,20 +56,20 @@ final class OnlineMatch: ObservableObject {
     private var nonce = ""
     private var myCommitment = ""
     private var peerCommitment: String?
-    /// The shot I fired and am waiting for an answer to. Only one at a time.
+    // The shot I fired and am waiting for an answer to. Only one at a time.
     private var pendingShot: GridPoint?
-    /// Every answer the opponent gave to my shots, in order (to verify its fleet at the end).
+    // Every answer the opponent gave to my shots, in order (to verify its fleet at the end).
     private var answersFromOpponent: [PlacementCommitment.AnsweredShot] = []
-    /// Every answer I gave to the opponent's shots, in order (to check its reveal of my side is complete).
+    // Every answer I gave to the opponent's shots, in order (to check its reveal of my side is complete).
     private var answersIGave: [PlacementCommitment.AnsweredShot] = []
     private var sentReveal = false
     private var receivedReveal = false
     private var peerLost = false
     private var iLost = false
 
-    /// - Parameters:
-    ///   - send: puts one message on the wire (the Game Center transport in the app, a stub in a test).
-    ///   - nonce: the secret behind my commitment; random by default.
+    // - Parameters:
+    //   - send: puts one message on the wire (the Game Center transport in the app, a stub in a test).
+    //   - nonce: the secret behind my commitment; random by default.
     init(localPlayerID: String,
          opponentPlayerID: String,
          playableDepth: Int = GRID_CONSTANTS.DEPTH,
@@ -81,7 +83,7 @@ final class OnlineMatch: ObservableObject {
         self.nonce = nonce ?? PlacementCommitment.makeNonce(using: &generator)
     }
 
-    /// True when this device fires first. Both devices compute the same answer, so no message is needed.
+    // True when this device fires first. Both devices compute the same answer, so no message is needed.
     var iGoFirst: Bool { localPlayerID < opponentPlayerID }
 
     // MARK: - Placement and commitment

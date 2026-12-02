@@ -23,14 +23,15 @@ import Combine
 @preconcurrency import GameKit
 import SwiftUI
 
+/** GameCenterSDK signs the local player in to Game Center and publishes the status the lobby shows (INTE-011). */
 @MainActor
 final class GameCenterSDK: ObservableObject {
     static let shared = GameCenterSDK()
 
     @Published private(set) var isAuthenticated = false
-    /// Set once GameKit's authenticate handler has fired with a result.
-    /// The lobby shows "Try again" only after an attempt has resolved,
-    /// never while the first connection is still in flight.
+    // Set once GameKit's authenticate handler has fired with a result.
+    // The lobby shows "Try again" only after an attempt has resolved,
+    // never while the first connection is still in flight.
     @Published private(set) var authenticationAttempted = false
     @Published private(set) var playerName: String?
     @Published private(set) var playerID: String?
@@ -39,9 +40,9 @@ final class GameCenterSDK: ObservableObject {
     @Published fileprivate var signInPresentation: SignInPresentation?
 
     private var hasStarted = false
-    /// The error from the most recent auth attempt, if any. Kept so
-    /// signInDismissed() can show the same friendly message the handler
-    /// showed, instead of falling back to the raw error text.
+    // The error from the most recent auth attempt, if any. Kept so
+    // signInDismissed() can show the same friendly message the handler
+    // showed, instead of falling back to the raw error text.
     private var lastAuthError: Error?
 
     private init() {}
@@ -90,14 +91,14 @@ final class GameCenterSDK: ObservableObject {
         authenticate()
     }
 
-    /// Turns a GameKit auth error into something the player can act on.
-    /// The raw NSError text ("local player has not been authenticated")
-    /// says what happened but not what to do about it.
-    /// - Code 2, cancelled: the sign-in prompt was dismissed, or Game
-    ///   Center is turned off on the device.
-    /// - Code 3, communications failure: Game Center could not be reached.
-    /// - Code 6, not authenticated: no Apple ID is signed in to Game Center.
-    /// Anything else falls through to the raw message.
+    // Turns a GameKit auth error into something the player can act on.
+    // The raw NSError text ("local player has not been authenticated")
+    // says what happened but not what to do about it.
+    // - Code 2, cancelled: the sign-in prompt was dismissed, or Game
+    //   Center is turned off on the device.
+    // - Code 3, communications failure: Game Center could not be reached.
+    // - Code 6, not authenticated: no Apple ID is signed in to Game Center.
+    // Anything else falls through to the raw message.
     private func friendlyAuthMessage(for error: Error?) -> String {
         guard let error else {
             return "Game Center is unavailable or you are signed out. \(BuildEnvironment.signInInstruction)"
@@ -132,12 +133,14 @@ final class GameCenterSDK: ObservableObject {
     }
 }
 
+/** SignInPresentation wraps the sign-in controller GameKit hands us. */
 fileprivate struct SignInPresentation: Identifiable {
     let id = UUID()
     let controller: PlatformViewController
 }
 
-/// Presents the exact authentication controller supplied by GameKit.
+/** Presents the exact authentication controller supplied by GameKit.
+*/
 @MainActor
 fileprivate struct GameCenterSignInView: View {
     let controller: PlatformViewController
@@ -147,10 +150,12 @@ fileprivate struct GameCenterSignInView: View {
     }
 }
 
+/** GameCenterConnectionModifier starts authentication and presents the sign-in sheet on the root view. */
 @MainActor
 fileprivate struct GameCenterConnectionModifier: ViewModifier {
     @ObservedObject private var gameCenter = GameCenterSDK.shared
 
+    /// Wraps the content with the sign-in sheet and starts authentication.
     func body(content: Content) -> some View {
         content
             .sheet(

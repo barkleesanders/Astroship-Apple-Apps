@@ -12,6 +12,7 @@
 
 import SwiftUI
 
+/** ContentView is the lobby, the first screen the app shows. */
 struct ContentView: View {
     @ObservedObject private var gameCenter = GameCenterSDK.shared
     @ObservedObject private var matchmaking = MatchMaking.shared
@@ -99,7 +100,7 @@ struct ContentView: View {
         .onChange(of: solo.requestedSettings) { _, settings in openRequested(settings) }
     }
 
-    /// The friend-invite button: locked until the first solo victory (SOFT-019).
+    // The friend-invite button: locked until the first solo victory (SOFT-019).
     private var friendInvite: some View {
         Button(progress.friendInvitesUnlocked ? "Invite a Friend" : "Invite a Friend (win a solo match to unlock)") {
             matchmaking.findOpponent()
@@ -109,8 +110,8 @@ struct ContentView: View {
         .a11y(.inviteFriend)
     }
 
-    /// Reads what the lobby needs from disk: unlock state and any unfinished match. On the first appearance an
-    /// unfinished match is reopened (restore-on-launch, ELEC-010), and a pending Siri request is opened.
+    // Reads what the lobby needs from disk: unlock state and any unfinished match. On the first appearance an
+    // unfinished match is reopened (restore-on-launch, ELEC-010), and a pending Siri request is opened.
     private func refresh() {
         progress = (try? PlayerProgressStore.standard.load()) ?? PlayerProgress()
         savedMatch = SoloMatchStore.standard.load()
@@ -124,7 +125,7 @@ struct ContentView: View {
         }
     }
 
-    /// Opens a match somebody asked for (a Siri shortcut), replacing whatever is on screen.
+    // Opens a match somebody asked for (a Siri shortcut), replacing whatever is on screen.
     private func openRequested(_ settings: SoloSettings?) {
         guard let settings else { return }
         solo.requestedSettings = nil
@@ -137,7 +138,7 @@ struct ContentView: View {
     }
 
     #if DEBUG
-    /// Debug builds only: the Game Center link test that predates the real online match.
+    // Debug builds only: the Game Center link test that predates the real online match.
     private var debugLinkPanel: some View {
         Group {
             if matchmaking.isReady {

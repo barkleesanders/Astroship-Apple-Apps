@@ -11,7 +11,8 @@
 import Foundation
 @preconcurrency import GameKit
 
-/// One achievement the app can report.
+/** One achievement the app can report.
+*/
 nonisolated struct AchievementDefinition: Equatable {
     let id: String
     let title: String
@@ -19,13 +20,15 @@ nonisolated struct AchievementDefinition: Equatable {
     let points: Int
 }
 
-/// A score for a leaderboard.
+/** A score for a leaderboard.
+*/
 nonisolated struct LeaderboardScore: Equatable {
     let leaderboardID: String
     let value: Int
 }
 
-/// An achievement's progress, 0 to 100.
+/** An achievement's progress, 0 to 100.
+*/
 nonisolated struct AchievementUpdate: Equatable {
     let id: String
     let percentComplete: Double
@@ -67,19 +70,24 @@ nonisolated enum GameCenterCatalog {
     }
 }
 
-/// Something that can send scores and achievements to Game Center: GameKit in the app, a fake in a test.
+/** Something that can send scores and achievements to Game Center: GameKit in the app, a fake in a test.
+*/
 nonisolated protocol GameCenterReporting: Sendable {
+    /// Submits scores to their leaderboards.
     func submit(_ scores: [LeaderboardScore]) async throws
+    /// Reports achievement progress.
     func report(_ updates: [AchievementUpdate]) async throws
 }
 
-/// The real GameKit calls. Needs a signed-in local player; does nothing (and says so) without one.
+/** The real GameKit calls. Needs a signed-in local player; does nothing (and says so) without one.
+*/
 nonisolated struct GameKitReporter: GameCenterReporting {
     enum ReportError: Error, LocalizedError {
         case notSignedIn
         var errorDescription: String? { "Sign in to Game Center to submit scores." }
     }
 
+    /// Submits each score with GameKit.
     func submit(_ scores: [LeaderboardScore]) async throws {
         let player = GKLocalPlayer.local
         guard player.isAuthenticated else { throw ReportError.notSignedIn }
@@ -88,6 +96,7 @@ nonisolated struct GameKitReporter: GameCenterReporting {
         }
     }
 
+    /// Reports each achievement with GameKit.
     func report(_ updates: [AchievementUpdate]) async throws {
         guard GKLocalPlayer.local.isAuthenticated else { throw ReportError.notSignedIn }
         let achievements = updates.map { update -> GKAchievement in

@@ -54,7 +54,7 @@ nonisolated enum ShipShape: String, Codable, CaseIterable, Equatable {
 */
 nonisolated enum ShipFootprint {
 
-    /// The 48 signed axis permutations: the 24 rotations and the 24 reflections of a cube.
+    // The 48 signed axis permutations: the 24 rotations and the 24 reflections of a cube.
     private static let transforms: [(Int, Int, Int) -> (Int, Int, Int)] = {
         var result: [(Int, Int, Int) -> (Int, Int, Int)] = []
         let permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
@@ -72,7 +72,7 @@ nonisolated enum ShipFootprint {
         return result
     }()
 
-    /// Shifts a cell list so its smallest x, y and z are 0, and sorts it, so equal shapes compare equal.
+    // Shifts a cell list so its smallest x, y and z are 0, and sorts it, so equal shapes compare equal.
     private static func normalized(_ cells: [GridPoint]) -> [GridPoint] {
         let minX = cells.map(\.x).min() ?? 0
         let minY = cells.map(\.y).min() ?? 0
@@ -121,7 +121,8 @@ nonisolated enum ShipFootprint {
     }
 }
 
-/// The seven ships every fleet has (SOFT-013), as lengths 2 to 5. The player chooses each ship's shape.
+/** The seven ships every fleet has (SOFT-013), as lengths 2 to 5. The player chooses each ship's shape.
+*/
 nonisolated enum FleetSpec {
     static let lengths = [2, 2, 3, 3, 4, 4, 5]
 }
