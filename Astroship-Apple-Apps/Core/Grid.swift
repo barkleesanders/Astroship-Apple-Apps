@@ -16,7 +16,7 @@ import SwiftUI                  // Used to define SF Symbols in "GridAsset" stru
     - y = row,          top to bottom      (0 up to Grid.HEIGHT)
     - z = layer,        into the screen    (0 up toGrid. DEPTH), defaults to 0 for 2D play on standard iPhones
  */
-struct GridPoint: Hashable, Codable, Equatable, CustomStringConvertible {
+nonisolated struct GridPoint: Hashable, Codable, Equatable, CustomStringConvertible {
     var x: Int
     var y: Int
     var z: Int
@@ -38,7 +38,7 @@ struct GridPoint: Hashable, Codable, Equatable, CustomStringConvertible {
 }
 
 /// Enum namespace for every grid, MoveCodec bound check, and UI layout
-enum GRID_CONSTANTS{
+nonisolated enum GRID_CONSTANTS{
     static let WIDTH = 14               // The Duo screen is 1.4 to 1 when folded and unfoled
     static let HEIGHT = 10
     static let DEPTH = 4                // Four fold postions of the Duo worked best in play testing

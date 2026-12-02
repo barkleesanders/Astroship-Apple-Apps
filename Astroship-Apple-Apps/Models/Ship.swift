@@ -13,7 +13,7 @@ import SwiftUI                  // Used to define SF Symbols in "ShipAsset" stru
  public let publicSpeed = 10.0         // also visible to other modules/frameworks
 */
 // enum namespace
-enum SHIP_CONSTANTS{
+nonisolated enum SHIP_CONSTANTS{
     static let MIN_SHIP_LENGTH = 2
     static let MAX_SHIP_LENGTH = 5
     
@@ -41,7 +41,7 @@ enum SHIP_CONSTANTS{
    - gridLocation: Zero indexed location
    
 */ 
-struct ShipAsset: Codable, Equatable {
+nonisolated struct ShipAsset: Codable, Equatable {
     var shape = SHIP_CONSTANTS.PHYSICAL_SHAPE[0]
     var length = SHIP_CONSTANTS.MIN_SHIP_LENGTH
     var skin = SHIP_CONSTANTS.SKIN[0]

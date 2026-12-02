@@ -34,6 +34,9 @@ struct ContentView: View {
                         .buttonStyle(.bordered)
                 }
 
+                NavigationLink("Play Solo") { SoloSetupView() }
+                    .buttonStyle(.borderedProminent)
+
                 MatchMakingView()
 
                 if matchmaking.isReady {

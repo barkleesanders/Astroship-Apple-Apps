@@ -23,7 +23,7 @@ import Foundation
 /// One Astroship move, as sent over the wire.
 /// v1 kinds only. Add new cases in a new protocol version,
 /// never by changing what an existing case means.
-enum AstroshipMessage: Codable, Equatable {
+nonisolated enum AstroshipMessage: Codable, Equatable {
     /// Connectivity check. No game effect.
     case ping
     /// A shot at a grid cell. `x` is the column, `y` is the row,
@@ -49,12 +49,12 @@ enum AstroshipMessage: Codable, Equatable {
 /// Versioned envelope. The version is checked before the
 /// message is trusted, so a future client cannot silently
 /// change what an old client understands.
-struct AstroshipEnvelope: Codable {
+nonisolated struct AstroshipEnvelope: Codable {
     let version: Int
     let message: AstroshipMessage
 }
 
-enum MoveCodec {
+nonisolated enum MoveCodec {
     /// Current wire protocol version. Bump only when the
     /// meaning of a message changes or a kind is added.
     static let protocolVersion = 1

@@ -14,7 +14,7 @@ import Foundation
     - Accessibility (INTE-001, v2026.1 gate): a cell is distinguished by shape + text label, never by colour alone.
     - The symbols below are the same codes Grid.swift
  */
-enum CellState: String, Codable, Equatable, CaseIterable, CustomStringConvertible {
+nonisolated enum CellState: String, Codable, Equatable, CaseIterable, CustomStringConvertible {
     /// Unshot, unknown. The default for every cell of a fresh grid.
     case fog = "F"
     /// Known empty: no ship here, revealed without a shot (for example by radar). Not the same as `.miss`.
@@ -45,7 +45,10 @@ enum CellState: String, Codable, Equatable, CaseIterable, CustomStringConvertibl
         }
     }
 
-    
+    /// What the player may see of the OPPONENT's grid: a ship that has not been hit looks exactly like fog,
+    /// so the screen never shows hidden information (SOFT-012 applies the same rule to the AI).
+    var asSeenOnEnemyGrid: CellState { self == .ship ? .fog : self }
+
     /// The full VoiceOver label for this cell at a point
     func label(at point: GridPoint) -> String {
         "Row \(point.y), Column \(point.x), Layer \(point.z), \(accessibilityLabel)"

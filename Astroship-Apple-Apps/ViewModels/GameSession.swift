@@ -41,7 +41,11 @@ struct ReceivedMessage: Identifiable {
 final class GameSession: ObservableObject {
     static let shared = GameSession()
 
-    /// Valid moves received from the opponent, newest last.
+    /// Ceiling on the debug log. A peer can send a message as fast as the network allows, so the log must not grow
+    /// without bound: 200 entries is far more than a match needs (a match is at most 560 shots).
+    static let maxLoggedMessages = 200
+
+    /// Valid moves received from the opponent, newest last. Holds at most `maxLoggedMessages`.
     @Published private(set) var receivedMessages: [ReceivedMessage] = []
     /// The last move this device sent, if any.
     @Published private(set) var lastSent: AstroshipMessage?
@@ -85,14 +89,20 @@ final class GameSession: ObservableObject {
         }
     }
 
+    /// Appends to the debug log, dropping the oldest entries past `maxLoggedMessages`.
+    func log(_ message: AstroshipMessage, from playerName: String) {
+        receivedMessages.append(ReceivedMessage(playerName: playerName, message: message))
+        if receivedMessages.count > Self.maxLoggedMessages {
+            receivedMessages.removeFirst(receivedMessages.count - Self.maxLoggedMessages)
+        }
+    }
+
     private func handleIncoming(_ data: Data, from player: GKPlayer) {
         do {
             // Throws on a bad version or an out-of-bounds shot.
             // Invalid moves are logged as errors and never applied.
             let message = try MoveCodec.decode(data)
-            receivedMessages.append(
-                ReceivedMessage(playerName: player.displayName, message: message)
-            )
+            log(message, from: player.displayName)
         } catch {
             lastError = error.localizedDescription
         }
