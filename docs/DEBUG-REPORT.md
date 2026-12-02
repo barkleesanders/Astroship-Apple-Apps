@@ -39,3 +39,20 @@ Severity: S1 = wrong behaviour users/peers can trigger, S2 = build/platform/comp
 - TODO/FIXME: 12 occurrences, all owner design notes (Ship.swift, Grid.swift, User.swift, GameAI.swift); none touched.
 - accessibility gaps: see PRD-GAP-MAP INTE-004/006.
 - Mutation check: a deliberately cheating AI (prefers cells holding an unhit ship) FAILS `testShotsDoNotDependOnWhereUnhitShipsAreHidden` - the SOFT-012 test is armed.
+
+## Round 2 findings (2026-12-01)
+
+Method: every new module was written test-first or tested at once; the bugs below were found by those tests or by running the app.
+
+| # | Severity | Mechanism | Evidence | Status |
+|---|---|---|---|---|
+| B11 | S2 | `BoardGeometry.cell(at:)` converted `floor(x / pitch)` to `Int` before range checks: an infinite or NaN touch location traps ("Double value cannot be converted to Int") | `testPointsOutsideTheGridMapToNothing` crashed the test host with SIGTRAP at `BoardGeometry.swift:21` (diagnostic report 21:55:50); fixed by comparing as CGFloat first; the test now includes NaN, ±infinity and 1e300 | fixed |
+| B12 | S2 | A protocol-extension default (`GameAI.chooseShot`) inherited the module's MainActor default isolation, so the AI's shot selection ran on the main thread again, undoing SOFT-015 | `testTheAIChoosesItsShotOffTheMainThread` failed (4 of N calls on main); fixed with `nonisolated extension` | fixed |
+| B13 | S3 | Lobby showed the title twice (navigation title + a header) | simulator screenshot | fixed |
+| B14 | S3 | VoiceOver labels were 0-based ("Row 0") | `AccessibilityTests` expectations changed with D-04 | fixed |
+| B15 | S2 | A peer could send a version 1 envelope carrying a version 2 message kind | `testVersionOneEnvelopeCannotCarryAVersionTwoKind` | prevented in `MoveCodec.decode` |
+
+Not bugs, but verified: the lying-peer cases of the online protocol are caught (OnlineMatchTests), and a corrupt save file is discarded rather than crashing.
+
+Still open (unchanged from round 1, not in scope): `Models/User.swift` phone validators are dead code and the only remaining compiler warnings (`CLGeocoder` deprecated);
+`GridAsset` is unused. Scene lifecycle on a real device is UNMEASURED.

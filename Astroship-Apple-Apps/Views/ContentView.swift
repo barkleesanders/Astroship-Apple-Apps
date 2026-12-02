@@ -28,11 +28,6 @@ struct ContentView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text("Astroship")
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.white)
-                        .accessibilityAddTraits(.isHeader)
-
                     Text(gameCenter.playerName.map { "Signed in as \($0)" } ?? gameCenter.statusMessage)
                         .font(.subheadline)
                         .foregroundStyle(.white)
