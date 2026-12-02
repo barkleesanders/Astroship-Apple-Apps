@@ -21,11 +21,25 @@ struct BoardView: View {
     let layer: Int
     /// True for the opponent's grid: an unhit ship is drawn as fog.
     let hidesShips: Bool
+    /// Side of one square cell, in points. Use `cellSize(fitting:)` so the whole grid fits the space it is given.
+    let cell: CGFloat
     /// Nil makes the board read-only (my own fleet).
     var onTap: ((GridPoint) -> Void)?
 
-    private let spacing: CGFloat = 2
+    static let spacing: CGFloat = 2
+
     @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The largest whole-point cell for which 14 columns by 10 rows fit inside `size`.
+    /// Measured, not negotiated: nothing relies on `.aspectRatio`, so the grid cannot overflow the safe area
+    /// on the Duo's narrower outer screen (INTE-008).
+    static func cellSize(fitting size: CGSize) -> CGFloat {
+        let columns = CGFloat(GRID_CONSTANTS.WIDTH)
+        let rows = CGFloat(GRID_CONSTANTS.HEIGHT)
+        let byWidth = (size.width - (columns - 1) * spacing) / columns
+        let byHeight = (size.height - (rows - 1) * spacing) / rows
+        return max(1, floor(min(byWidth, byHeight)))
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -33,25 +47,15 @@ struct BoardView: View {
                 .font(.headline)
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
-            GeometryReader { proxy in
-                let columns = GRID_CONSTANTS.WIDTH
-                let rows = GRID_CONSTANTS.HEIGHT
-                let cell = max(1, floor(min(
-                    (proxy.size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns),
-                    (proxy.size.height - CGFloat(rows - 1) * spacing) / CGFloat(rows)
-                )))
-                VStack(spacing: spacing) {
-                    ForEach(0 ..< rows, id: \.self) { y in
-                        HStack(spacing: spacing) {
-                            ForEach(0 ..< columns, id: \.self) { x in
-                                cellView(GridPoint(x: x, y: y, z: layer), size: cell)
-                            }
+            VStack(spacing: Self.spacing) {
+                ForEach(0 ..< GRID_CONSTANTS.HEIGHT, id: \.self) { y in
+                    HStack(spacing: Self.spacing) {
+                        ForEach(0 ..< GRID_CONSTANTS.WIDTH, id: \.self) { x in
+                            cellView(GridPoint(x: x, y: y, z: layer))
                         }
                     }
                 }
-                .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            .aspectRatio(CGFloat(GRID_CONSTANTS.WIDTH) / CGFloat(GRID_CONSTANTS.HEIGHT), contentMode: .fit)
         }
     }
 
@@ -62,9 +66,9 @@ struct BoardView: View {
     }
 
     @ViewBuilder
-    private func cellView(_ point: GridPoint, size: CGFloat) -> some View {
+    private func cellView(_ point: GridPoint) -> some View {
         let state = state(at: point)
-        let content = CellView(state: state, size: size, highContrast: contrast == .increased)
+        let content = CellView(state: state, size: cell, highContrast: contrast == .increased)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(state.label(at: point))
         if let onTap, state == .fog {
