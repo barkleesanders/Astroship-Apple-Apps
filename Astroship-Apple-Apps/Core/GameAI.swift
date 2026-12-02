@@ -24,7 +24,7 @@ import Foundation               // TODO
 
 /// SeededGenerator struct creates reproducible random numbers , the same seed alwaysgives the same sequence of numbers (SOFT-010).
 /// - Swift's built-in random cannot be given a "seed", and without a seed, a test could never replay the samegame twice.
-struct SeededGenerator: RandomNumberGenerator {
+nonisolated struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: UInt64) {
@@ -43,7 +43,7 @@ struct SeededGenerator: RandomNumberGenerator {
 
 /// The computer-opponent "protocol" (an interface)
 /// - For adding a new computer opponent in the future (e.g. Local Apple-Intelligence foundation model)
-protocol GameAI {
+nonisolated protocol GameAI: Sendable {
     
     var name: String { get } /// Name of "DumbScan" or "CrissCross".
 
@@ -60,21 +60,21 @@ protocol GameAI {
 /// Helper function to determine what firing direction:
 /// - firing at .opponent -> the opponent's grid
 /// - firing at .me             -> my grid
-private func grid(of game: GameState, _ side: Side) -> [[[CellState]]] {
+private nonisolated func grid(of game: GameState, _ side: Side) -> [[[CellState]]] {
     side == .me ? game.myGrid : game.opponentGrid
 }
 
 
 /// Helper function to determine the ships sitting on that grid:
 /// - Used ONLY to see which ships are already sunk, never to find ships that are still hidden.
-private func ships(of game: GameState, _ side: Side) -> [PlacedShip] {
+private nonisolated func ships(of game: GameState, _ side: Side) -> [PlacedShip] {
     side == .me ? game.myShips : game.opponentShips
 }
 
 /// Helper function to deterimne every cell the computer-opponent is still allowed to fire at:
 /// - "Unknown" means a cell it has not resolved yet.
 /// - Fog (blank water) and an un-hit ship both look the same to the AI, so a hidden ship gives it no secret.
-private func unknownCells(on grid: [[[CellState]]]) -> [GridPoint] {
+private nonisolated func unknownCells(on grid: [[[CellState]]]) -> [GridPoint] {
     var result: [GridPoint] = []
     for z in 0 ..< GRID_CONSTANTS.DEPTH {
         for y in 0 ..< GRID_CONSTANTS.HEIGHT {
@@ -90,8 +90,13 @@ private func unknownCells(on grid: [[[CellState]]]) -> [GridPoint] {
 }
 
 
+/// Returned by an AI that has no legal cell left (the game is over). It is off the board on purpose, so
+/// `GameState.fire` throws `.outOfBounds` for it and changes nothing.
+private nonisolated let noShotLeft = GridPoint(x: -1, y: -1, z: -1)
+
+
 /// Helper function to deterimne if a point on the board is still unknown  / valid point to fire at
-private func isUnknown(_ point: GridPoint, on grid: [[[CellState]]]) -> Bool {
+private nonisolated func isUnknown(_ point: GridPoint, on grid: [[[CellState]]]) -> Bool {
     guard point.isInBounds else { return false }
     let cell = grid[point.z][point.y][point.x]
     return cell == .fog || cell == .ship
@@ -100,7 +105,7 @@ private func isUnknown(_ point: GridPoint, on grid: [[[CellState]]]) -> Bool {
 /// The six cells touching a 3D cell:
 /// - Directions of left, right, up, down, and the layers into and out screen
 /// - Some may be off the board; callers filter those out.
-private func neighbours(of point: GridPoint) -> [GridPoint] {
+private nonisolated func neighbours(of point: GridPoint) -> [GridPoint] {
     [
         GridPoint(x: point.x - 1, y: point.y,     z: point.z),
         GridPoint(x: point.x + 1, y: point.y,     z: point.z),
@@ -116,7 +121,7 @@ private func neighbours(of point: GridPoint) -> [GridPoint] {
     - Fires at a random square it has not tried yet. No memory. No strategy.
     - It is the "easy" opponent, and the baseline that tests measure the smarter algorithm against.
 */
-struct DumbScanAI: GameAI {
+nonisolated struct DumbScanAI: GameAI {
     let name = "DumbScan"
 
     func nextShot(on game: GameState,
@@ -126,8 +131,10 @@ struct DumbScanAI: GameAI {
         // 1. Get every square we are still allowed to fire at.
         let choices = unknownCells(on: grid(of: game, side))
 
-        // 2. Pick one at random, and fire there. There is always at least one square left until the game ends, so this is safe.
-        return choices.randomElement(using: &random)!
+        // 2. Pick one at random, and fire there. There is always at least one square left until the game ends.
+        //    If there is none (the game is already over) return an off-board point, which GameState.fire rejects
+        //    by throwing (SOFT-011) instead of the AI trapping on a force-unwrap.
+        return choices.randomElement(using: &random) ?? noShotLeft
     }
 }
 
@@ -137,7 +144,7 @@ struct DumbScanAI: GameAI {
       must sit on at least one "checkerboard" square (one where x + y + z is an even number).
       Firing only on those still finds every ship, using about half the shots.
 */
-struct CrissCrossAI: GameAI {
+nonisolated struct CrissCrossAI: GameAI {
     let name = "CrissCross"
 
     func nextShot(on game: GameState,
@@ -195,7 +202,7 @@ struct CrissCrossAI: GameAI {
         let unknown = unknownCells(on: board)
         let checkerboard = unknown.filter { ($0.x + $0.y + $0.z) % 2 == 0 }
         let pool = checkerboard.isEmpty ? unknown : checkerboard
-        return pool.randomElement(using: &random)!
+        return pool.randomElement(using: &random) ?? noShotLeft
     }
 }
 
@@ -203,7 +210,7 @@ struct CrissCrossAI: GameAI {
 /// Placing the computer's fleet, before the battle, the AI puts its ships down.
 /// - TODO: For now every ship is a straight line. The bent shapes (I / X / T / Y) are not defined in code yet, so this is a clearly-marked placeholder.
 /// - Seven ships, lengths 2 to 5.
-enum AIFleet {
+nonisolated enum AIFleet {
 
     // TODO: Seven straight ships. These lengths are a placeholder until the real fleet is decided.
     static let straightLengths = [2, 2, 3, 3, 4, 4, 5]

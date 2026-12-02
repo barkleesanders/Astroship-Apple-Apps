@@ -32,13 +32,13 @@
 import Foundation
 
 /// Which side of the match a grid, a ship, or a turn belongs to.
-enum Side: String, Codable, Equatable {
+nonisolated enum Side: String, Codable, Equatable {
     case me
     case opponent
 }
 
 /// Where a match is in its lifecycle.
-enum GamePhase: Codable, Equatable {
+nonisolated enum GamePhase: Codable, Equatable {
     /// Ships are being placed. No shots yet.
     case placement
     /// Ships are placed, shots are being fired.
@@ -49,7 +49,7 @@ enum GamePhase: Codable, Equatable {
 
 /// One ship on the board: its asset plus the exact cells
 /// it occupies and which of those have been hit.
-struct PlacedShip: Codable, Equatable {
+nonisolated struct PlacedShip: Codable, Equatable {
     var asset: ShipAsset
     var cells: [GridPoint]
     var hits: Set<GridPoint>
@@ -67,7 +67,7 @@ struct PlacedShip: Codable, Equatable {
 }
 
 /// What a fired shot did.
-enum ShotResult: Equatable {
+nonisolated enum ShotResult: Equatable {
     /// The shot found no ship.
     case miss
     /// The shot hit a ship, which is still afloat.
@@ -76,10 +76,14 @@ enum ShotResult: Equatable {
     case sunk(PlacedShip)
 }
 
-enum GameStateError: Error, LocalizedError, Equatable {
+nonisolated enum GameStateError: Error, LocalizedError, Equatable {
     case outOfBounds(GridPoint)
     case overlappingShip(GridPoint)
     case wrongLength(expected: Int, actual: Int)
+    /// A ship's length is outside SHIP_CONSTANTS.MIN_SHIP_LENGTH...MAX_SHIP_LENGTH (2 to 5).
+    case invalidShipLength(Int)
+    /// A ship's cells do not touch face to face, so they cannot form one ship.
+    case disconnectedShip
     case tooManyShips
     case alreadyFired(GridPoint)
     case notInPlacement
@@ -95,6 +99,10 @@ enum GameStateError: Error, LocalizedError, Equatable {
             "\(point) is already occupied by a ship."
         case let .wrongLength(expected, actual):
             "Ship needs \(expected) cells, got \(actual)."
+        case let .invalidShipLength(length):
+            "A ship is \(SHIP_CONSTANTS.MIN_SHIP_LENGTH) to \(SHIP_CONSTANTS.MAX_SHIP_LENGTH) cells long, not \(length)."
+        case .disconnectedShip:
+            "A ship's cells must touch each other."
         case .tooManyShips:
             "All \(GRID_CONSTANTS.MAX_NUMBER_OF_SHIPS) ships are already placed."
         case let .alreadyFired(point):
@@ -111,7 +119,7 @@ enum GameStateError: Error, LocalizedError, Equatable {
     }
 }
 
-struct GameState: Codable, Equatable {
+nonisolated struct GameState: Codable, Equatable {
     /// My grid, indexed [z][y][x]. Starts all `.fog`.
     var myGrid: [[[CellState]]]
     /// The opponent's grid, indexed [z][y][x]. Starts all `.fog`.
@@ -173,6 +181,11 @@ struct GameState: Codable, Equatable {
         grid: inout [[[CellState]]],
         ships: inout [PlacedShip]
     ) throws {
+        // Never trust the caller (a peer, the AI, or a view): a ship of length 0 has no cells to hit, so it
+        // can never sink and the match could never end; a ship longer than 5 breaks the fleet rules (SOFT-013).
+        guard (SHIP_CONSTANTS.MIN_SHIP_LENGTH...SHIP_CONSTANTS.MAX_SHIP_LENGTH).contains(asset.length) else {
+            throw GameStateError.invalidShipLength(asset.length)
+        }
         guard cells.count == asset.length else {
             throw GameStateError.wrongLength(expected: asset.length, actual: cells.count)
         }
@@ -183,6 +196,9 @@ struct GameState: Codable, Equatable {
             guard point.isInBounds else {
                 throw GameStateError.outOfBounds(point)
             }
+        }
+        guard isConnected(cells) else {
+            throw GameStateError.disconnectedShip
         }
         // A repeated cell inside one ship is an overlap with itself.
         var seen: Set<GridPoint> = []
@@ -202,6 +218,29 @@ struct GameState: Codable, Equatable {
             grid[point.z][point.y][point.x] = .ship
         }
         ships.append(PlacedShip(asset: placedAsset, cells: cells))
+    }
+
+    /// True when every cell can be reached from the first one by steps to a face-touching neighbour
+    /// (left, right, up, down, into or out of the screen). Every footprint, I / X / T / Y, is connected.
+    private static func isConnected(_ cells: [GridPoint]) -> Bool {
+        guard let first = cells.first else { return false }
+        let all = Set(cells)
+        var reached: Set<GridPoint> = [first]
+        var frontier = [first]
+        while let point = frontier.popLast() {
+            let touching = [
+                GridPoint(x: point.x - 1, y: point.y, z: point.z),
+                GridPoint(x: point.x + 1, y: point.y, z: point.z),
+                GridPoint(x: point.x, y: point.y - 1, z: point.z),
+                GridPoint(x: point.x, y: point.y + 1, z: point.z),
+                GridPoint(x: point.x, y: point.y, z: point.z - 1),
+                GridPoint(x: point.x, y: point.y, z: point.z + 1),
+            ]
+            for next in touching where all.contains(next) && reached.insert(next).inserted {
+                frontier.append(next)
+            }
+        }
+        return reached.count == all.count
     }
 
     /// Ends placement and starts the battle. Both sides need
