@@ -20,7 +20,7 @@ import SwiftUI
 /** MatchMaking finds an opponent through Game Center, owns the live GKMatch, and delivers the peer's data. */
 @MainActor
 final class MatchMaking: NSObject, ObservableObject {
-    static let shared = MatchMaking()
+    static let shared = MatchMaking(backend: GameCenterBackends.forLaunch())
 
     @Published private(set) var match: GKMatch?
     @Published private(set) var isReady = false
@@ -34,11 +34,18 @@ final class MatchMaking: NSObject, ObservableObject {
 
     var opponentName: String? { match?.players.first?.displayName }
 
-    private override init() { super.init() }
+    // Who is signed in. GameKit in the app, a stand-in in a test.
+    private let backend: any GameCenterBackend
+
+    // Makes a matchmaker on a backend. The app uses `shared`; a test passes its own backend.
+    init(backend: any GameCenterBackend) {
+        self.backend = backend
+        super.init()
+    }
 
     /// Opens Game Center matchmaking. Requires a signed-in player.
     func findOpponent() {
-        guard GKLocalPlayer.local.isAuthenticated else {
+        guard backend.currentPlayer != nil else {
             report("Sign in to Game Center before finding an opponent.")
             return
         }
@@ -61,7 +68,7 @@ final class MatchMaking: NSObject, ObservableObject {
     /// Send your own encoded Battleship messages using reliable delivery.
     /// Reliability does not validate moves or decide whose turn it is.
     func send(_ data: Data) throws {
-        guard let match, isReady, GKLocalPlayer.local.isAuthenticated else {
+        guard let match, isReady, backend.currentPlayer != nil else {
             throw ConnectionError.notConnected
         }
         do {
@@ -90,7 +97,7 @@ final class MatchMaking: NSObject, ObservableObject {
     }
 
     private func refreshReadiness() {
-        isReady = GKLocalPlayer.local.isAuthenticated
+        isReady = backend.currentPlayer != nil
             && match?.expectedPlayerCount == 0
             && match?.players.count == 1
         statusMessage = isReady ? "Opponent connected. Ready to play!" : "Waiting for opponent…"
