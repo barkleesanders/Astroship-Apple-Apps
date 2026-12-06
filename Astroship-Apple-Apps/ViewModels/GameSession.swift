@@ -89,9 +89,12 @@ final class GameSession: ObservableObject {
             lastError = "Find an opponent first."
             return
         }
+        guard let ids = OnlineIdentity.pair(local: GameCenterSDK.shared.playerID, opponent: opponent.gamePlayerID) else {
+            lastError = "Game Center did not say who is playing. Sign in again, then find an opponent."
+            return
+        }
         lastError = nil
-        online = OnlineMatch(localPlayerID: GKLocalPlayer.local.gamePlayerID,
-                             opponentPlayerID: opponent.gamePlayerID) { message in
+        online = OnlineMatch(localPlayerID: ids.local, opponentPlayerID: ids.opponent) { message in
             try MatchMaking.shared.send(try MoveCodec.encode(message))
         }
     }
