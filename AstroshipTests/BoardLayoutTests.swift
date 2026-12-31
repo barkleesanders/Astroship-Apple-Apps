@@ -2,6 +2,7 @@
 //
 //  INTE-008: the 14x10 grid must fit the space it is given on every screen, including the Duo's outer screen.
 
+import SwiftUI
 import XCTest
 @testable import Astroship_Apple_Apps
 
@@ -38,5 +39,24 @@ final class BoardLayoutTests: XCTestCase {
 
     func testAZeroSizedSpaceDoesNotCrash() {
         XCTAssertEqual(BoardView.cellSize(fitting: .zero), 1)
+    }
+
+    // The ship skin is decoration: drawing it must not change the size of the board (it once took all the space).
+    func testShipSpritesDoNotChangeTheBoardSize() throws {
+        var game = GameState()
+        try game.placeShip(ShipAsset(), at: [GridPoint(x: 0, y: 0), GridPoint(x: 1, y: 0)])
+        let space = CGSize(width: 900, height: 900)
+        func size(ships: [PlacedShip]) -> CGSize {
+            let board = BoardView(title: "My Fleet", grid: game.myGrid, layer: 0, hidesShips: false, cell: 20, ships: ships)
+            let renderer = ImageRenderer(content: board)
+            renderer.proposedSize = ProposedViewSize(space)
+            var laidOut = CGSize.zero
+            renderer.render { size, _ in laidOut = size }
+            return laidOut
+        }
+        XCTAssertEqual(game.myShips.count, 1)
+        XCTAssertGreaterThan(size(ships: []).height, 200, "the board was not laid out")
+        XCTAssertEqual(size(ships: game.myShips), size(ships: []))
+        XCTAssertLessThan(size(ships: game.myShips).height, space.height)
     }
 }

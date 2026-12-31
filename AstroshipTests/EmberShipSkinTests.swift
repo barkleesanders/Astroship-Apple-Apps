@@ -53,4 +53,33 @@ final class EmberShipSkinTests: XCTestCase {
             XCTAssertLessThanOrEqual(smaller, larger)
         }
     }
+
+    private func ship(shape: ShipShape, length: Int, orientation: [GridPoint]) -> PlacedShip {
+        var asset = ShipAsset()
+        asset.length = length
+        asset.shape = shape.rawValue
+        return PlacedShip(asset: asset, cells: orientation)
+    }
+
+    func testStraightShipsAreCoveredByTheirSprite() {
+        let straight = ship(length: 4)
+        XCTAssertEqual(EmberShipSkin.coveredCells(of: [straight], layer: 0), Set(straight.cells))
+        XCTAssertEqual(EmberShipSkin.coveredCells(of: [straight], layer: 1), [], "no cells on that layer")
+        XCTAssertEqual(EmberShipSkin.coveredCells(of: [], layer: 0), [], "no ships: every outline stays")
+    }
+
+    func testBranchingShipsKeepTheirOutlines() {
+        var checked = 0
+        for length in Set(FleetSpec.lengths) {
+            for shape in ShipShape.shapes(forLength: length) where shape != .I {
+                for cells in ShipFootprint.orientations(of: shape, length: length, only2D: true) {
+                    let branching = ship(shape: shape, length: length, orientation: cells)
+                    XCTAssertEqual(EmberShipSkin.coveredCells(of: [branching], layer: 0), [],
+                                   "\(shape) of length \(length) has cells no sprite covers")
+                    checked += 1
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 0, "no branching footprint was checked")
+    }
 }

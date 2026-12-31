@@ -50,6 +50,20 @@ nonisolated enum EmberShipSkin {
         for (rank, index) in order.enumerated() { ranks[index] = rank }
         return ranks
     }
+
+    /// The cells on `layer` that a sprite really covers, so the board may drop their outline. A sprite is one
+    /// straight hull: it covers a ship whose cells fill their bounding box. T, X and Y ships leave gaps in the
+    /// box, so all their cells keep the outline and the player still sees exactly where the ship is (INTE-003).
+    static func coveredCells(of ships: [PlacedShip], layer: Int) -> Set<GridPoint> {
+        var covered: Set<GridPoint> = []
+        for ship in ships {
+            let cells = Set(ship.cells.filter { $0.z == layer })
+            guard let minX = cells.map(\.x).min(), let maxX = cells.map(\.x).max(),
+                  let minY = cells.map(\.y).min(), let maxY = cells.map(\.y).max() else { continue }
+            if cells.count == (maxX - minX + 1) * (maxY - minY + 1) { covered.formUnion(cells) }
+        }
+        return covered
+    }
 }
 
 /** One Ember sprite stretched over the bounding box of a ship's cells on one layer. */
