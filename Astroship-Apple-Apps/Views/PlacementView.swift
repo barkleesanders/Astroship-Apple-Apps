@@ -70,7 +70,8 @@ struct PlacementView: View {
                     onTap: { place(at: $0) },
                     tapsAnyCell: true,
                     onAim: { aim = $0 },
-                    highlight: preview
+                    highlight: preview,
+                    ships: model.game.myShips
                 )
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }

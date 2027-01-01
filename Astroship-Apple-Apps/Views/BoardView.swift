@@ -35,6 +35,10 @@ struct BoardView: View {
     var onAim: ((GridPoint?) -> Void)?
     // Cells to outline (the ship being placed). Only those on `layer` are drawn.
     var highlight: Set<GridPoint> = []
+    // The fleet to draw with the Ember ship skin (ShipSkins/Ember sprites).
+    // Only drawn when `hidesShips` is false: an opponent's unhit ships stay fog,
+    // so the skin never leaks hidden information. Empty keeps the plain outline.
+    var ships: [PlacedShip] = []
 
     static let spacing: CGFloat = 2
 
@@ -64,15 +68,22 @@ struct BoardView: View {
     }
 
     // The grid of cells with the shared touch / Pencil / pointer input on top.
+    // The Ember sprites are an overlay, so they are laid out inside the grid and can never change its size:
+    // `.position` takes all the space it is offered, and as a sibling of the grid it would move the board.
     private var cells: some View {
-        VStack(spacing: Self.spacing) {
+        let covered = hidesShips ? [] : EmberShipSkin.coveredCells(of: ships, layer: layer)
+        return VStack(spacing: Self.spacing) {
             ForEach(0 ..< GRID_CONSTANTS.HEIGHT, id: \.self) { y in
                 HStack(spacing: Self.spacing) {
                     ForEach(0 ..< GRID_CONSTANTS.WIDTH, id: \.self) { x in
-                        cellView(GridPoint(x: x, y: y, z: layer))
+                        let point = GridPoint(x: x, y: y, z: layer)
+                        cellView(point, showsShipOutline: !covered.contains(point))
                     }
                 }
             }
+        }
+        .overlay(alignment: .topLeading) {
+            if !hidesShips, !ships.isEmpty { fleetSkin }
         }
         #if !os(tvOS)
         .contentShape(Rectangle())
@@ -98,6 +109,30 @@ struct BoardView: View {
         #endif
     }
 
+    // The ship sprites (decoration only, no hit testing) with the hit and placement marks redrawn above them,
+    // so both stay readable on a hull.
+    private var fleetSkin: some View {
+        let ranks = EmberShipSkin.ranks(of: ships)
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(ships.enumerated()), id: \.offset) { index, ship in
+                EmberShipSprite(ship: ship, rank: ranks[index], layer: layer, cell: cell, spacing: Self.spacing)
+            }
+            ForEach(0 ..< GRID_CONSTANTS.HEIGHT, id: \.self) { y in
+                ForEach(0 ..< GRID_CONSTANTS.WIDTH, id: \.self) { x in
+                    let point = GridPoint(x: x, y: y, z: layer)
+                    ZStack {
+                        if state(at: point) == .hit { HitMark(size: cell) }
+                        if highlight.contains(point) { PlacementMark(size: cell) }
+                    }
+                    .frame(width: cell, height: cell)
+                    .offset(x: CGFloat(x) * (cell + Self.spacing), y: CGFloat(y) * (cell + Self.spacing))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private func updateAim(_ point: GridPoint?) {
         guard point != aimed else { return }
         aimed = point
@@ -117,7 +152,7 @@ struct BoardView: View {
     }
 
     @ViewBuilder
-    private func cellView(_ point: GridPoint) -> some View {
+    private func cellView(_ point: GridPoint, showsShipOutline: Bool) -> some View {
         let state = state(at: point)
         let content = CellView(
             state: state,
@@ -125,7 +160,8 @@ struct BoardView: View {
             highContrast: contrast == .increased,
             textScale: textScale,
             isAimed: aimed == point && accepts(point),
-            isHighlighted: highlight.contains(point)
+            isHighlighted: highlight.contains(point),
+            showsShipOutline: showsShipOutline
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.label(at: point))
@@ -158,6 +194,8 @@ struct CellView: View {
     var isAimed = false
     // The cell belongs to the ship being placed.
     var isHighlighted = false
+    // False when an Ember sprite covers this cell, replacing the outline.
+    var showsShipOutline = true
 
     var body: some View {
         ZStack {
@@ -166,24 +204,20 @@ struct CellView: View {
             RoundedRectangle(cornerRadius: 2)
                 .stroke(Color.white.opacity(highContrast ? 0.9 : 0.5), lineWidth: highContrast ? 2 : 1)
             switch state {
-            case .ship:
-                // INTE-003: a ship is an outline shape.
+            case .ship where showsShipOutline:
+                // INTE-003: a ship is an outline shape (or its Ember sprite).
                 RoundedRectangle(cornerRadius: 3)
                     .stroke(Color.cyan, lineWidth: 2)
                     .padding(size * 0.15)
             case .hit:
-                Image(systemName: "xmark").font(.system(size: size * 0.6, weight: .bold)).foregroundStyle(.orange)
+                HitMark(size: size)
             case .miss:
                 Image(systemName: "circle").font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white)
             default:
                 EmptyView()
             }
             if isHighlighted {
-                // The preview is a dashed outline plus a diamond, not a colour.
-                RoundedRectangle(cornerRadius: 3)
-                    .stroke(Color.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
-                    .padding(size * 0.08)
-                Image(systemName: "diamond").font(.system(size: size * 0.4)).foregroundStyle(.yellow)
+                PlacementMark(size: size)
             }
             // The text label is always present, so colour is never the only signal.
             if state != .hit && state != .miss && state != .ship && !isHighlighted {
@@ -193,5 +227,28 @@ struct CellView: View {
             }
         }
         .frame(width: size, height: size)
+    }
+}
+
+/** The X drawn on a hit cell. */
+struct HitMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "xmark").font(.system(size: size * 0.6, weight: .bold)).foregroundStyle(.orange)
+    }
+}
+
+/** The mark on a cell the ship being placed would cover: a dashed outline plus a diamond, not only a colour. */
+struct PlacementMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .stroke(Color.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                .padding(size * 0.08)
+            Image(systemName: "diamond").font(.system(size: size * 0.4)).foregroundStyle(.yellow)
+        }
     }
 }

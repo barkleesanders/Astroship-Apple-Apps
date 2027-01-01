@@ -127,7 +127,7 @@ struct SoloBattleView: View {
         let cell = BoardView.cellSize(fitting: pane)
         let layout = sideBySide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
         layout {
-            BoardView(title: "My Fleet", grid: match.game.myGrid, layer: layer, hidesShips: false, cell: cell)
+            BoardView(title: "My Fleet", grid: match.game.myGrid, layer: layer, hidesShips: false, cell: cell, ships: match.game.myShips)
             BoardView(
                 title: "Hunt",
                 grid: match.game.opponentGrid,
